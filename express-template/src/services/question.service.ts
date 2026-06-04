@@ -1,5 +1,14 @@
 import prisma from '../lib/prisma';
 import { QuestionType, QuestionStatus } from '@prisma/client';
+import { validateTossupFields, validateBonusFields, ValidationErrors } from '../lib/questionValidation';
+import { parseTossup, parseBonus } from '../lib/questionParser';
+
+export class ValidationError extends Error {
+  constructor(public errors: ValidationErrors) {
+    super('Validation failed');
+    this.name = 'ValidationError';
+  }
+}
 
 const questionInclude = {
   tossup: true,
@@ -7,6 +16,22 @@ const questionInclude = {
   author: { select: { id: true, username: true } },
   category: true,
 } as const;
+
+function runValidation(body: { tossup?: any; bonus?: any }): ValidationErrors {
+  if (body.tossup) {
+    const { questionText, answer } = body.tossup;
+    if (questionText !== undefined || answer !== undefined) {
+      return validateTossupFields({ questionText: questionText ?? '', answer: answer ?? '' });
+    }
+  }
+  if (body.bonus) {
+    const { parts } = body.bonus;
+    if (Array.isArray(parts) && parts.some((p: any) => p.answer !== undefined)) {
+      return validateBonusFields({ parts: parts.map((p: any) => ({ answer: p.answer ?? '' })) });
+    }
+  }
+  return {};
+}
 
 export const getAll = (filters?: { tournamentId?: number; authorId?: number; questionType?: QuestionType; status?: QuestionStatus }) =>
   prisma.question.findMany({
@@ -21,6 +46,7 @@ export const getById = (id: number) =>
   });
 
 export const create = async (data: {
+  rawText?: string;
   authorId: number;
   categoryId: number;
   questionType: QuestionType;
@@ -32,11 +58,30 @@ export const create = async (data: {
     parts: { partNumber: number; text: string; answer: string }[];
   };
 }) => {
-  const { tossup, bonus, ...questionData } = data;
+  const { rawText, tossup: incomingTossup, bonus: incomingBonus, ...rest } = data;
+  let tossup = incomingTossup;
+  let bonus = incomingBonus;
+
+  if (rawText) {
+    if (rest.questionType === 'tossup') {
+      const parsed = parseTossup(rawText);
+      if (!parsed) throw new Error('Failed to parse tossup: expected "...question text...\nANSWER: ...answer..."');
+      tossup = parsed;
+    } else if (rest.questionType === 'bonus') {
+      const parsed = parseBonus(rawText);
+      if (!parsed) throw new Error('Failed to parse bonus: expected "leadin\\n[10e/m/h] text\\nANSWER: answer" × 3');
+      bonus = parsed;
+    } else {
+      throw new Error(rest.questionType ? 'questionType must be "tossup" or "bonus"' : 'questionType is required when rawText is provided');
+    }
+  } else {
+    const errors = runValidation({ tossup, bonus });
+    if (Object.keys(errors).length > 0) throw new ValidationError(errors);
+  }
 
   return prisma.question.create({
     data: {
-      ...questionData,
+      ...rest,
       tossup: tossup ? { create: tossup } : undefined,
       bonus: bonus ? {
         create: {
@@ -52,6 +97,8 @@ export const create = async (data: {
 export const update = async (
   id: number,
   data: {
+    rawText?: string;
+    questionType?: QuestionType | string;
     categoryId?: number;
     status?: QuestionStatus;
     tossup?: { questionText?: string; answer?: string };
@@ -61,11 +108,31 @@ export const update = async (
     };
   }
 ) => {
-  const { tossup, bonus, ...questionData } = data;
+  const { rawText, questionType, tossup: incomingTossup, bonus: incomingBonus, ...rest } = data;
+  let tossup = incomingTossup;
+  let bonus = incomingBonus;
+
+  if (rawText) {
+    if (questionType === 'tossup') {
+      const parsed = parseTossup(rawText);
+      if (!parsed) throw new Error('Failed to parse tossup: expected "...question text...\nANSWER: ...answer..."');
+      tossup = parsed;
+    } else if (questionType === 'bonus') {
+      const parsed = parseBonus(rawText);
+      if (!parsed) throw new Error('Failed to parse bonus: expected "leadin\\n[10e/m/h] text\\nANSWER: answer" × 3');
+      bonus = parsed;
+    } else {
+      throw new Error(questionType ? 'questionType must be "tossup" or "bonus"' : 'questionType is required when rawText is provided');
+    }
+  } else {
+    const errors = runValidation({ tossup, bonus });
+    if (Object.keys(errors).length > 0) throw new ValidationError(errors);
+  }
+
   return prisma.question.update({
     where: { id },
     data: {
-      ...questionData,
+      ...rest,
       tossup: tossup ? { update: tossup } : undefined,
       bonus: bonus ? {
         update: {

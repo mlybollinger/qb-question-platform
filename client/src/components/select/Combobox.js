@@ -16,7 +16,8 @@ export function ComboBox({options, selected, setSelected}) {
 
   return (
     <>
-    <Combobox items={options} highlightItemOnHover={true} onValueChange={setSelected} value={selected} defaultValue={options[0]?.name}>
+    <Combobox items={options} 
+      itemToStringLabel={(item) => item.name} highlightItemOnHover={true} onValueChange={setSelected} value={selected} defaultValue={options[0]?.name}>
       <ComboboxInput ref={anchor} className="border border-solid" placeholder="" 
       />
       
@@ -24,7 +25,7 @@ export function ComboBox({options, selected, setSelected}) {
         <ComboboxEmpty>No items found.</ComboboxEmpty>
         <ComboboxList>
           {(item) => (
-            <ComboboxItem key={item.id} value={item.name}>
+            <ComboboxItem key={item.id} value={item}>
               {item.name}
             </ComboboxItem>
           )}

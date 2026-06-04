@@ -34,7 +34,7 @@ export default function QuestionEditor() {
           setText(bonusText);
           setQuestionType('bonus');
         }
-        setSelectedCategory(question.category?.name);
+        setSelectedCategory(question.category);
         setStatus(question.status);
       })
       .catch((err) => {

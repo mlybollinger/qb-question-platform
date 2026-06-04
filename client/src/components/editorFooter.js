@@ -16,11 +16,15 @@ export function EditorFooter() {
     hasExistingQuestion,
   } = useQuestion();
 
+
+  // const categoryNames = categories.map((category) => category.name); 
   return (
     <div className="flex flex-col gap-2 max-w-[800px]">
       <div className="flex justify-between">
-        <div className="flex gap-1">
-          Category:
+        <div className="flex gap-2 items-center">
+          <div class="flex h-full py-2 items-center">
+          <span className="">Category:</span>
+          </div>
           <ComboBox
             options={categories}
             selected={selectedCategory}

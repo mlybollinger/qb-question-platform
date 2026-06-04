@@ -89,7 +89,7 @@ model Tossup {
   questionId   Int      @unique @map("question_id")
   questionText String   @map("question_text")
   answer       String
-  question     Question @relation(fields: [questionId], references: [id])
+  question     Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
 
   @@map("tossup")
 }
@@ -99,7 +99,7 @@ model Bonus {
   questionId   Int      @unique @map("question_id")
   bonusLeadin  String?  @map("bonus_leadin")
   parts        BonusPart[] 
-  question     Question @relation(fields: [questionId], references: [id])
+  question     Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
 
   @@map("bonus")
 }
@@ -110,7 +110,7 @@ model BonusPart {
   partNumber  Int    @map("part_number")
   text        String @map("text")
   answer      String @map("answer")
-  bonus       Bonus  @relation(fields: [bonusId], references: [id])
+  bonus       Bonus  @relation(fields: [bonusId], references: [id], onDelete: Cascade)
 
   @@map("bonus_part")
 }
@@ -140,11 +140,11 @@ model Packet {
 
 model PacketQuestion {
   id           Int          @id @default(autoincrement())
-  questionId   Int          @map("question_id")
+  questionId   Int?         @map("question_id")
   packetId     Int          @map("packet_id")
   questionNumber Int        @map("question_number")
   questionType QuestionType @map("question_type")
-  question     Question     @relation(fields: [questionId], references: [id])
+  question     Question?     @relation(fields: [questionId], references: [id])
   packet       Packet       @relation(fields: [packetId], references: [id])
 
   @@map("packet_question")

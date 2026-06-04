@@ -1,41 +1,36 @@
-import { Combobox, ComboboxInput, ComboboxOption, ComboboxOptions } from '@headlessui/react'
+import {
+  Combobox,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+  ComboboxValue, 
+  useComboboxAnchor
+} from "@/components/ui/combobox"
 import { useState } from 'react'
 
 
-
 export function ComboBox({options, selected, setSelected}) {
-  const [query, setQuery] = useState('')
+  const anchor = useComboboxAnchor();
 
-
-  const filteredOptions =
-    query === ''
-      ? options
-      : options.filter((option) => {
-          return option.name.toLowerCase().includes(query.toLowerCase())
-        })
-  
   return (
-    <div class="flex flex-col">
-    <Combobox immediate value={selected} onChange={(value) => setSelected(value)} onClose={() => setQuery('')}>
-      <ComboboxInput
-        className="p-1"
-        displayValue={(option) => option?.name}
-        onChange={(event) => setQuery(event.target.value)}
-      >
-      </ComboboxInput>
-      <ComboboxOptions  anchor="bottom" className="z-10 border-solid p-1">
-
-        {filteredOptions.length 
-         ? filteredOptions.map((option) => ( 
-          <ComboboxOption key={option.id} value={option} className="data-focus:bg-blue-100 hover:cursor-pointer hover:bg-cyan-100">
-            {option.name}
-          </ComboboxOption>
-        ))
-        : "No options available"
-        }
-
-      </ComboboxOptions>
+    <>
+    <Combobox items={options} highlightItemOnHover={true} onValueChange={setSelected} value={selected} defaultValue={options[0]?.name}>
+      <ComboboxInput ref={anchor} className="border border-solid" placeholder="" 
+      />
+      
+      <ComboboxContent anchor={anchor}>
+        <ComboboxEmpty>No items found.</ComboboxEmpty>
+        <ComboboxList>
+          {(item) => (
+            <ComboboxItem key={item.id} value={item.name}>
+              {item.name}
+            </ComboboxItem>
+          )}
+        </ComboboxList>
+      </ComboboxContent>
     </Combobox>
-    </div>
+    </>
   )
 }

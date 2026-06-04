@@ -1,44 +1,9 @@
-import classnames from "classnames";
-import { FaChevronDown } from "react-icons/fa";
+
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { getTournamentCategoryTree } from "../lib/api";
 import { useParams } from 'react-router';
 import QuestionRow from "./questionRow";
 
-const statusClasses = {
-  unclaimed: "text-gray-500",
-  written: "bg-status-blue text-[#190b6c]",
-  edited: "bg-status-green text-[#0B6C15]",
-  proofread: "bg-status-green text-[#0B6C15]",
-};
-
-const cellBase = "flex flex-col justify-between text-xs font-dm-sans font-medium w-[200px] p-2";
-
-const parseAnswer = (text) => {
-  return text.replace(/<\/?u>/g, "")
-          .replace(/\*\*/g, "")
-          .replace(/_/g, "")
-}
-function getAnswer(question) {
-  if (question.tossup) {
-    return parseAnswer(question.tossup.mainAnswer);
-  } else if (question.bonus) {
-        return question.bonus.parts?.reduce((answerString, part, currentIndex) => {
-          if (currentIndex < 2) {
-            return answerString + parseAnswer(part.mainAnswer) + ' / ';
-          } else {
-            return answerString + parseAnswer(part.mainAnswer);
-          }
-    }, "")
-  }
-  return "";
-}
-
-function getAuthorName(question) {
-  if (!question.author) return "";
-  return `${question.author.firstName} ${question.author.lastName}`;
-}
 
 function totalSlots(subcat) {
   return 14 * subcat.tournamentCategories?.reduce((sum, c) => sum + c.numTossups + c.numBonuses, 0) || 0;
@@ -47,7 +12,6 @@ function totalSlots(subcat) {
 export default function AllQuestions() {
   const [categoryTree, setCategoryTree] = useState([]);
   const { tournamentId } = useParams();
-  const navigate = useNavigate();
 
   useEffect(() => {
     getTournamentCategoryTree(tournamentId).then(setCategoryTree).catch(console.error);
@@ -65,7 +29,7 @@ export default function AllQuestions() {
             {categoryTree.children?.map((cat) => (
               <>
                 <tr key={`${cat.name}-${cat.id}`}>
-                  <td className="font-bold border-2 border-t-2 border-stroke mt-3" colSpan={100}>
+                  <td className="separator font-bold border-b-2 border-stroke mt-3" colSpan={100}>
                     {cat.name}
                   </td>
                 </tr>

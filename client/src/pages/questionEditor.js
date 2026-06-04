@@ -1,12 +1,12 @@
 import { useState, useEffect } from 'react';
-import { useParams } from 'react-router';
+import { useParams, useNavigate } from 'react-router';
 import { toast } from 'react-toastify';
 import { QuestionContext } from '../context/questionContext';
 import { EditorHeader } from '../components/editorHeader';
 import { MdxEditor } from '../components/mdxEditor';
 import { EditorFooter } from '../components/editorFooter';
-import { getQuestion, getTournamentCategories, updateQuestion } from '../lib/api';
-
+import { getQuestion, getTournamentCategories, updateQuestion, deleteQuestion } from '../lib/api';
+ 
 export default function QuestionEditor() {
   const { questionId, tournamentId} = useParams();
   const [loading, setLoading] = useState(true);
@@ -15,6 +15,7 @@ export default function QuestionEditor() {
   const [selectedCategory, setSelectedCategory] = useState(null);
   const [status, setStatus] = useState(null);
   const [questionType, setQuestionType] = useState(null);
+  const navigate = useNavigate()
 
   useEffect(() => {
     getQuestion(questionId)
@@ -33,7 +34,7 @@ export default function QuestionEditor() {
           setText(bonusText);
           setQuestionType('bonus');
         }
-        setSelectedCategory(question.category);
+        setSelectedCategory(question.category?.name);
         setStatus(question.status);
       })
       .catch((err) => {
@@ -61,6 +62,15 @@ export default function QuestionEditor() {
     }
   };
 
+  const handleDelete = async () => {
+    try {
+      await deleteQuestion(questionId);
+      navigate(`/tournament/${tournamentId}/all-questions`)
+    } catch (err) {
+      toast.error(`Error deleting question: ${err.message}`);
+    }
+  }
+
   if (loading) return <div className="flex flex-col gap-2 w-[80%] max-w-[1000px]">Loading…</div>;
 
   return (
@@ -74,6 +84,7 @@ export default function QuestionEditor() {
         status,
         setStatus,
         onSubmit: handleSave,
+        onDelete: handleDelete,
         hasExistingQuestion: true,
       }}
     >

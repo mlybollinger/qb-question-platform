@@ -13,6 +13,7 @@ enum QuestionType {
 }
 
 enum QuestionStatus {
+  claimed
   written
   edited
   proofread
@@ -80,6 +81,7 @@ model Question {
   tossup       Tossup?
   bonus        Bonus?
   packetQuestions PacketQuestion[]
+  claim        Claim?
 
   @@map("question")
 }
@@ -159,4 +161,13 @@ model TournamentRoleAssignment {
   user         User           @relation(fields: [userId], references: [id])
 
   @@map("tournament_role")
+}
+
+model Claim {
+  id         Int      @id @default(autoincrement())
+  questionId Int      @unique @map("question_id")
+  answer     String
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@map("claim")
 }

@@ -45,6 +45,26 @@ export const getById = (id: number) =>
     include: questionInclude,
   });
 
+export const createClaim = async (authorId: number, 
+  categoryId: number, 
+  tournamentId: number, 
+  questionType: QuestionType, 
+  answer: string
+) => {
+  return prisma.question.create({
+    data: {
+      authorId,
+      categoryId,
+      tournamentId,
+      questionType,
+      claim: {
+        create: { answer }
+      },
+      status: "claimed"
+    }
+  })
+}
+
 export const create = async (data: {
   rawText?: string;
   authorId: number;

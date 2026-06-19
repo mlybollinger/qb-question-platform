@@ -8,5 +8,6 @@ router.get('/:id', questionController.getById);
 router.post('/', questionController.create);
 router.put('/:id', questionController.update);
 router.delete('/:id', questionController.remove);
+router.post('/claim', questionController.createClaim);
 
 export default router;

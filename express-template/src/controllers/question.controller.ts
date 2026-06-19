@@ -51,3 +51,11 @@ export const remove = async (req: Request, res: Response) => {
     res.status(400).json({ error: err.message });
   }
 };
+
+export const createClaim = async (req: Request, res: Response) => {
+  try {
+    await questionService.createClaim(req.body.authorId, req.body.categoryId, req.body.tournamentId, req.body.questionType, req.body.answer)
+  } catch (err: any) {
+    res.status(400).json({ error: err.message });
+  }
+}

@@ -5,7 +5,7 @@ import Navbar from "./components/navbar";
 import SetAdmin from "./pages/setAdmin";
 import QuestionWriter from "./pages/questionWriter";
 import QuestionEditor from "./pages/questionEditor";
-import AllQuestions from "./components/allQuestions";
+import AllQuestions from "./components/TabsAllQuestions";
 import Packetizing from "./components/packetizingView";
 import { ToastContainer } from "react-toastify";
 import 'react-toastify/dist/ReactToastify.css'

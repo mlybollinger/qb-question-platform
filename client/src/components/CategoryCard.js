@@ -32,11 +32,25 @@ export const CategoryCard = ({ name, categoryId, questions, needs, numPackets, o
 
   const tossups = questions.filter((question) => question.questionType === "tossup");
   const bonuses = questions.filter((question) => question.questionType === "bonus");
+  const stripGroups = (text) => {
+    let prev;
+    do {
+      prev = text;
+      text = text.replace(/\([^()]*\)|\[[^\[\]]*\]/g, "");
+    } while (text !== prev);
+    return text;
+  };
   const parseAnswer = (text = "") => {
-    return text.replace(/<\/?u>/g, "")
+    return stripGroups(text)
+            .replace(/<\/?[a-z]+>/gi, "")
             .replace(/\*\*/g, "")
             .replace(/_/g, "")
+            .replace(/\s+/g, " ")
+            .trim()
   }
+const isClaim = (question) => !question.tossup && !question.bonus;
+const claimVariant = (question) => isClaim(question) ? "outline" : "default";
+
 function getAnswer(question) {
   if (question.tossup) {
     return parseAnswer(question.tossup.answer);
@@ -48,6 +62,9 @@ function getAnswer(question) {
             return answerString + parseAnswer(part.answer);
           }
     }, "")
+  }
+  if (question.claim) {
+    return parseAnswer(question.claim.answer);
   }
   return "";
 }
@@ -61,13 +78,13 @@ function getAnswer(question) {
     <CardContent>
       <div className="flex flex-col w-full gap-4">
         <div className="group flex items-center gap-2">
-          <span>Tossups: {tossups.map((tossup) => <Button key={tossup.id} onClick={() => navigate(`/tournament/${tournamentId}/editor/${tossup.id}`)}>{getAnswer(tossup)}</Button>)}</span>
+          <span>Tossups: {tossups.map((tossup) => <Button key={tossup.id} variant={claimVariant(tossup)} onClick={() => navigate(`/tournament/${tournamentId}/editor/${tossup.id}`)}>{getAnswer(tossup)}</Button>)}</span>
           <button type="button" onClick={() => claim("tossup")} className="flex items-center gap-1 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-50 hover:!opacity-100 whitespace-nowrap">
             <Plus className="size-4" /> Claim tossup
           </button>
         </div>
         <div className="group flex items-center gap-2">
-          <span>Bonuses: {bonuses.map((bonus) => <Button key={bonus.id} onClick={() => navigate(`/tournament/${tournamentId}/editor/${bonus.id}`)}>{getAnswer(bonus)}</Button>)}</span>
+          <span>Bonuses: {bonuses.map((bonus) => <Button key={bonus.id} variant={claimVariant(bonus)} onClick={() => navigate(`/tournament/${tournamentId}/editor/${bonus.id}`)}>{getAnswer(bonus)}</Button>)}</span>
           <button type="button" onClick={() => claim("bonus")} className="flex items-center gap-1 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-50 hover:!opacity-100 whitespace-nowrap">
             <Plus className="size-4" /> Claim bonus
           </button>

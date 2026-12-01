@@ -32,6 +32,8 @@ export const getTournament = (id) => api.get(`/tournaments/${id}`);
 export const getTournamentCategories = (id) => api.get(`/tournaments/${id}/categories`);
 export const getTournamentCategoryTree = (id) => api.get(`/tournaments/${id}/categoryTree`);
 export const getTournamentQuestionCounts = (id) => api.get(`/tournaments/${id}/questionCounts`);
+export const updateTournament = (id, data) => api.put(`/tournaments/${id}`, data);
+export const updateTournamentDistribution = (id, entries) => api.put(`/tournaments/${id}/distribution`, entries);
 export const getTournaments = () => api.get(`/tournaments/`)
 // Questions
 export const getQuestion = (id) => api.get(`/questions/${id}`);

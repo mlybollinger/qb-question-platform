@@ -57,6 +57,18 @@ export const update = (
   }>
 ) => prisma.tournament.update({ where: { id }, data });
 
+export const updateDistribution = (
+  tournamentId: number,
+  entries: { categoryId: number; numTossups: number; numBonuses: number }[]
+) => prisma.$transaction(
+  entries.map(({ categoryId, numTossups, numBonuses }) =>
+    prisma.tournamentCategory.updateMany({
+      where: { tournamentId, categoryId },
+      data: { numTossups, numBonuses },
+    })
+  )
+);
+
 export const remove = (id: number) => prisma.tournament.delete({ where: { id } });
 
 export const getDistro = (id: number) => {

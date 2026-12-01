@@ -39,6 +39,21 @@ export const update = async (req: Request, res: Response) => {
   }
 };
 
+export const updateDistribution = async (req: Request, res: Response) => {
+  try {
+    const entries = req.body;
+    const valid = Array.isArray(entries) && entries.every((e) =>
+      Number.isInteger(e.categoryId) && Number.isInteger(e.numTossups) && e.numTossups >= 0 &&
+      Number.isInteger(e.numBonuses) && e.numBonuses >= 0
+    );
+    if (!valid) return res.status(400).json({ error: 'Expected an array of { categoryId, numTossups, numBonuses } with non-negative integers' });
+    await tournamentService.updateDistribution(parseInt(req.params.id), entries);
+    res.status(204).send();
+  } catch (err: any) {
+    res.status(400).json({ error: err.message });
+  }
+};
+
 export const remove = async (req: Request, res: Response) => {
   try {
     await tournamentService.remove(parseInt(req.params.id));

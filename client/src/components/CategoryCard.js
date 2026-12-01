@@ -49,7 +49,8 @@ export const CategoryCard = ({ name, categoryId, questions, needs, numPackets, o
             .trim()
   }
 const isClaim = (question) => !question.tossup && !question.bonus;
-const claimVariant = (question) => isClaim(question) ? "outline" : "default";
+const claimVariant = (question) => isClaim(question) ? "ghost" : "default";
+const claimClass = (question) => isClaim(question) ? "text-muted-foreground opacity-50 hover:opacity-100" : "";
 
 function getAnswer(question) {
   if (question.tossup) {
@@ -78,13 +79,13 @@ function getAnswer(question) {
     <CardContent>
       <div className="flex flex-col w-full gap-4">
         <div className="group flex items-center gap-2">
-          <span>Tossups: {tossups.map((tossup) => <Button key={tossup.id} variant={claimVariant(tossup)} onClick={() => navigate(`/tournament/${tournamentId}/editor/${tossup.id}`)}>{getAnswer(tossup)}</Button>)}</span>
+          <div className="flex flex-wrap items-center gap-2"><span>Tossups:</span>{tossups.map((tossup) => <Button key={tossup.id} variant={claimVariant(tossup)} className={claimClass(tossup)} onClick={() => navigate(`/tournament/${tournamentId}/editor/${tossup.id}`)}>{getAnswer(tossup)}</Button>)}</div>
           <button type="button" onClick={() => claim("tossup")} className="flex items-center gap-1 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-50 hover:!opacity-100 whitespace-nowrap">
             <Plus className="size-4" /> Claim tossup
           </button>
         </div>
         <div className="group flex items-center gap-2">
-          <span>Bonuses: {bonuses.map((bonus) => <Button key={bonus.id} variant={claimVariant(bonus)} onClick={() => navigate(`/tournament/${tournamentId}/editor/${bonus.id}`)}>{getAnswer(bonus)}</Button>)}</span>
+          <div className="flex flex-wrap items-center gap-2"><span>Bonuses:</span>{bonuses.map((bonus) => <Button key={bonus.id} variant={claimVariant(bonus)} className={claimClass(bonus)} onClick={() => navigate(`/tournament/${tournamentId}/editor/${bonus.id}`)}>{getAnswer(bonus)}</Button>)}</div>
           <button type="button" onClick={() => claim("bonus")} className="flex items-center gap-1 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-50 hover:!opacity-100 whitespace-nowrap">
             <Plus className="size-4" /> Claim bonus
           </button>

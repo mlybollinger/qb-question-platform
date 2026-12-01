@@ -60,14 +60,35 @@ export const update = (
 export const updateDistribution = (
   tournamentId: number,
   entries: { categoryId: number; numTossups: number; numBonuses: number }[]
-) => prisma.$transaction(
-  entries.map(({ categoryId, numTossups, numBonuses }) =>
-    prisma.tournamentCategory.updateMany({
+) => prisma.$transaction(async (tx) => {
+  const last = await tx.tournamentCategory.aggregate({ where: { tournamentId }, _max: { displayOrder: true } });
+  let nextOrder = (last._max.displayOrder ?? -1) + 1;
+  for (const { categoryId, numTossups, numBonuses } of entries) {
+    const { count } = await tx.tournamentCategory.updateMany({
       where: { tournamentId, categoryId },
       data: { numTossups, numBonuses },
-    })
-  )
-);
+    });
+    if (count === 0) {
+      await tx.tournamentCategory.create({
+        data: { tournamentId, categoryId, numTossups, numBonuses, displayOrder: nextOrder++ },
+      });
+    }
+  }
+});
+
+export const removeCategory = (tournamentId: number, categoryId: number) =>
+  prisma.tournamentCategory.deleteMany({ where: { tournamentId, categoryId } });
+
+export const getAvailableCategories = async (tournamentId: number) => {
+  const used = await prisma.tournamentCategory.findMany({ where: { tournamentId }, select: { categoryId: true } });
+  return prisma.category.findMany({
+    where: {
+      parentId: { not: null },
+      id: { notIn: used.flatMap((u) => (u.categoryId === null ? [] : [u.categoryId])) },
+    },
+    orderBy: { name: 'asc' },
+  });
+};
 
 export const remove = (id: number) => prisma.tournament.delete({ where: { id } });
 

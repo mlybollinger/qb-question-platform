@@ -54,6 +54,23 @@ export const updateDistribution = async (req: Request, res: Response) => {
   }
 };
 
+export const removeCategory = async (req: Request, res: Response) => {
+  try {
+    await tournamentService.removeCategory(parseInt(req.params.id), parseInt(req.params.categoryId));
+    res.status(204).send();
+  } catch (err: any) {
+    res.status(400).json({ error: err.message });
+  }
+};
+
+export const getAvailableCategories = async (req: Request, res: Response) => {
+  try {
+    res.json(await tournamentService.getAvailableCategories(parseInt(req.params.id)));
+  } catch (err: any) {
+    res.status(400).json({ error: err.message });
+  }
+};
+
 export const remove = async (req: Request, res: Response) => {
   try {
     await tournamentService.remove(parseInt(req.params.id));

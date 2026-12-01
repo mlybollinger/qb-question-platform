@@ -20,9 +20,9 @@ export const getById = async (req: Request, res: Response) => {
   res.json(question);
 };
 
-export const create = async (req: Request, res: Response) => {
+export const create = async (req: AuthRequest, res: Response) => {
   try {
-    const question = await questionService.create(req.body);
+    const question = await questionService.create({ ...req.body, authorId: Number(req.userId) });
     res.status(201).json(question);
   } catch (err: any) {
     if (err instanceof questionService.ValidationError) {
@@ -34,7 +34,8 @@ export const create = async (req: Request, res: Response) => {
 
 export const update = async (req: Request, res: Response) => {
   try {
-    const question = await questionService.update(parseInt(req.params.id), req.body);
+    const { authorId: _ignored, ...data } = req.body;
+    const question = await questionService.update(parseInt(req.params.id), data);
     res.json(question);
   } catch (err: any) {
     if (err instanceof questionService.ValidationError) {

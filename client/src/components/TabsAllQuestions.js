@@ -1,7 +1,7 @@
 import { Tabs, TabsList, TabsContent, TabsTrigger } from "@/components/ui/tabs"
 import { CategoryCard } from "@/components/CategoryCard";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { getTournament, getTournamentCategoryTree } from "../lib/api";
 import { useParams } from 'react-router';
 
@@ -16,8 +16,7 @@ export default function AllQuestions() {
   const tabNames = categoryTree.children?.map((child) => child.name);
 
 
-  useEffect(() => {
-    const fetchCategoryTree = async () => {
+  const fetchData = useCallback(async () => {
       try {
         const [tree, tournament] = await Promise.all([
           getTournamentCategoryTree(tournamentId),
@@ -31,9 +30,9 @@ export default function AllQuestions() {
       } finally {
         setIsLoading(false)
       }
-    }
-    fetchCategoryTree();
   }, [tournamentId]);
+
+  useEffect(() => { fetchData(); }, [fetchData]);
 
   if (isLoading) return <div>Loading...</div>;
   if (error) return <div>Failed to load questions.</div>;
@@ -55,7 +54,7 @@ export default function AllQuestions() {
           return <TabsContent key={tabName} value={tabName}>
             <div className="flex w-2/3 flex-col gap-3 ">
             {categoryTree.children?.[index].children?.map((subcat) => {
-              return <CategoryCard numPackets={numPackets} key={subcat.id ?? subcat.name} name={subcat.name} questions={subcat.questions ?? []} needs={(subcat.tournamentCategories?.[0]?.numTossups ?? 0) + (subcat.tournamentCategories?.[0]?.numBonuses ?? 0)}></CategoryCard>
+              return <CategoryCard categoryId={subcat.id} onClaimed={fetchData} numPackets={numPackets} key={subcat.id ?? subcat.name} name={subcat.name} questions={subcat.questions ?? []} needs={(subcat.tournamentCategories?.[0]?.numTossups ?? 0) + (subcat.tournamentCategories?.[0]?.numBonuses ?? 0)}></CategoryCard>
             })}
             </div>
           </TabsContent>

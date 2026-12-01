@@ -38,6 +38,7 @@ export const getQuestion = (id) => api.get(`/questions/${id}`);
 export const updateQuestion = (id, data) => api.put(`/questions/${id}`, data);
 export const deleteQuestion = (id) => api.delete(`/questions/${id}`);
 
+export const claimQuestion = (data) => api.post('/questions/claim', data);
 export const createQuestion = (data) => api.post('/questions/', data);
 
 // Auth

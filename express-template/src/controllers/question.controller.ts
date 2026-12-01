@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { AuthRequest } from '../middleware/auth.middleware';
 import * as questionService from '../services/question.service';
 import { QuestionType, QuestionStatus } from '@prisma/client';
 
@@ -52,9 +53,10 @@ export const remove = async (req: Request, res: Response) => {
   }
 };
 
-export const createClaim = async (req: Request, res: Response) => {
+export const createClaim = async (req: AuthRequest, res: Response) => {
   try {
-    await questionService.createClaim(req.body.authorId, req.body.categoryId, req.body.tournamentId, req.body.questionType, req.body.answer)
+    const claim = await questionService.createClaim(Number(req.userId), req.body.categoryId, req.body.tournamentId, req.body.questionType, req.body.answer)
+    res.status(201).json(claim);
   } catch (err: any) {
     res.status(400).json({ error: err.message });
   }

@@ -1,6 +1,16 @@
 # API Reference
 
-Base URL: `http://localhost:3000/api`
+Base URL: `http://localhost:3001/api`
+
+## Access
+
+Every endpoint except `POST /auth/login` and `POST /users` needs a `Bearer` token.
+
+A user can only work with **sets** (tournaments) where they hold a role, `writer` or `editor`. The two roles don't grant different permissions yet.
+- **Set endpoints:** anything that names a set, whether by tournament id, a question, a packet, or a `tournamentId` in the body, returns `403` (`"You don't have access to this set"`) for non-members. A set that doesn't exist also returns `403`.
+- **List endpoints** (`GET /tournaments`, `GET /questions`, `GET /packets`) only return the user's own sets. Passing `?tournamentId=` for a set you're not on returns `403`.
+- **New sets:** creating a set makes the creator its `editor`.
+- **User accounts:** you can only change or delete your own account.
 
 ---
 
@@ -31,11 +41,15 @@ Returns all users. Passwords are never included in any user response.
 **Response** `201` — created user object. Password is hashed before storage.
 
 ### `PUT /users/:id`
+Own account only (`403` otherwise).
+
 **Body** — any subset of `firstName`, `lastName`, `username`, `email`.
 
 **Response** `200` — updated user object.
 
 ### `DELETE /users/:id`
+Own account only (`403` otherwise).
+
 **Response** `204 No Content`
 
 ---
@@ -43,10 +57,10 @@ Returns all users. Passwords are never included in any user response.
 ## Tournaments
 
 ### `GET /tournaments`
-Returns all tournaments (summary fields only, no nested relations).
+Returns the sets the current user holds a role on (summary fields), each with `myRoles`, e.g. `["writer", "editor"]`.
 
 ### `GET /tournaments/:id`
-Returns the tournament with nested `packets`, `roles` (with user info), and `distributionConstraints`.
+Returns the tournament with nested `roles` (each with `user`: `id`, `username`, `firstName`, `lastName`) and `tournamentCategories`.
 
 ### `POST /tournaments`
 **Body**
@@ -69,8 +83,47 @@ The `distribution` field is a free-form JSON object intended to store the catego
 
 **Response** `200` — updated tournament object.
 
+### `POST /tournaments/:id/packetize`
+
+Randomly packetizes the whole set according to the per-packet distribution (the `numTossups` / `numBonuses` for each category set in Set Admin).
+
+- Uses the tournament's `numberOfPackets`, creating packets `1..N` that don't exist yet. Returns `400` if `numberOfPackets` is not set.
+- Replaces every existing packet assignment in the tournament.
+- Only `written`, `edited` and `proofread` questions are used; claims are skipped.
+- When a category has more questions than slots, more-finished questions are picked first (proofread > edited > written), randomly within each tier.
+- When a category runs short, the gaps are spread across the packets that are emptiest so far instead of piling up at the end.
+- Within each packet, tossups and bonuses are numbered separately from 1, in random order, avoiding back-to-back questions from the same category where possible.
+- Running it again gives a new random arrangement.
+
+**Response** `200`
+```json
+{
+  "packets": [ { "id": 1, "packetNumber": 1, "packetQuestions": [ { "questionNumber": 1, "questionType": "tossup", "question": { "...": "..." } } ] } ],
+  "shortfalls": [ { "categoryId": 9, "categoryName": "British Literature", "questionType": "bonus", "needed": 16, "assigned": 5 } ]
+}
+```
+`needed` and `assigned` in `shortfalls` are totals across the whole set.
+
 ### `DELETE /tournaments/:id`
 **Response** `204 No Content`
+
+### `GET /tournaments/:id/members`
+One entry per member with all of their roles:
+```json
+[{ "id": 1, "username": "demo", "firstName": "Demo", "lastName": "Writer", "roles": ["writer", "editor"] }]
+```
+
+### `POST /tournaments/:id/members`
+Gives a user a role on the set. Adding a role they already have changes nothing.
+
+**Body** `{ "username": "alice", "role": "writer" }` (`role` is `writer` or `editor`)
+
+**Response** `201` with the updated member list. `404` if there's no such user.
+
+### `DELETE /tournaments/:id/members/:userId`
+Removes all of the user's roles on the set, or one role with `?role=writer`.
+
+**Response** `200` with the updated member list. `404` if they don't have that role. `400` if it would leave the set with no members.
 
 ---
 
@@ -175,6 +228,16 @@ Returns the packet with `packetQuestions` ordered by `questionNumber`, each incl
 ```
 **Response** `201` — created packet.
 
+### `POST /packets/move`
+
+Moves a question that is already in a packet to another slot. If the slot is taken, the two questions swap. Tossups can only go to tossup slots and bonuses to bonus slots, since numbering is per type.
+
+**Body**
+```json
+{ "questionId": 12, "packetId": 3, "questionNumber": 7 }
+```
+**Response** `200` — all packets of the tournament (same shape as `GET /packets`). `400` if the question isn't in a packet, the packet belongs to another tournament, or a field is missing.
+
 ### `PUT /packets/:id`
 **Body**
 ```json
@@ -184,13 +247,3 @@ Returns the packet with `packetQuestions` ordered by `questionNumber`, each incl
 
 ### `DELETE /packets/:id`
 **Response** `204 No Content`
-
-### `POST /packets/:id/packetize`
-
-Automatically assigns unassigned questions from the packet's tournament into this packet's slots based on the tournament's `PacketDistributionConstraints`.
-
-- Clears any existing question assignments for this packet.
-- For each constraint (question type + category + count), pulls that many unassigned questions of the matching type from the tournament's question pool (questions with any status are eligible).
-- Questions already assigned to other packets in the same tournament are skipped.
-
-**Response** `200` — the packet with its newly assigned `packetQuestions`.

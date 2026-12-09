@@ -1,18 +1,27 @@
 import { Router } from 'express';
 import * as tournamentController from '../controllers/tournament.controller';
+import { requireTournamentAccess, tournamentFromParam } from '../middleware/access.middleware';
 
 const router = Router();
 
+// Lists only the user's sets; creating a set makes the creator an editor of it.
 router.get('/', tournamentController.getAll);
-router.get('/:id', tournamentController.getById);
-router.get('/:id/questionCounts', tournamentController.getQuestionCounts);
 router.post('/', tournamentController.create);
-router.put('/:id', tournamentController.update);
-router.put('/:id/distribution', tournamentController.updateDistribution);
-router.get('/:id/availableCategories', tournamentController.getAvailableCategories);
-router.delete('/:id/categories/:categoryId', tournamentController.removeCategory);
-router.delete('/:id', tournamentController.remove);
-router.get('/:id/categoryTree', tournamentController.getCategoryTree)
-router.get('/:id/categories', tournamentController.getCategories);
-router.get('/:id/distro', tournamentController.getDistro);
+
+// Everything under /:id requires a role on that set.
+const member = requireTournamentAccess(tournamentFromParam);
+router.get('/:id', member, tournamentController.getById);
+router.get('/:id/questionCounts', member, tournamentController.getQuestionCounts);
+router.put('/:id', member, tournamentController.update);
+router.put('/:id/distribution', member, tournamentController.updateDistribution);
+router.post('/:id/packetize', member, tournamentController.packetize);
+router.get('/:id/availableCategories', member, tournamentController.getAvailableCategories);
+router.delete('/:id/categories/:categoryId', member, tournamentController.removeCategory);
+router.delete('/:id', member, tournamentController.remove);
+router.get('/:id/categoryTree', member, tournamentController.getCategoryTree);
+router.get('/:id/categories', member, tournamentController.getCategories);
+router.get('/:id/distro', member, tournamentController.getDistro);
+router.get('/:id/members', member, tournamentController.getMembers);
+router.post('/:id/members', member, tournamentController.addMember);
+router.delete('/:id/members/:userId', member, tournamentController.removeMember);
 export default router;

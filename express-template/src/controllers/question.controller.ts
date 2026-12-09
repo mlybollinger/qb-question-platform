@@ -3,10 +3,10 @@ import { AuthRequest } from '../middleware/auth.middleware';
 import * as questionService from '../services/question.service';
 import { QuestionType, QuestionStatus } from '@prisma/client';
 
-export const getAll = async (req: Request, res: Response) => {
-  const { tournamentId, authorId, questionType, status } = req.query;
+export const getAll = async (req: AuthRequest, res: Response) => {
+  const { authorId, questionType, status } = req.query;
   const questions = await questionService.getAll({
-    tournamentId: tournamentId ? parseInt(tournamentId as string) : undefined,
+    tournamentId: { in: req.tournamentScope ?? [] },
     authorId: authorId ? parseInt(authorId as string) : undefined,
     questionType: questionType as QuestionType | undefined,
     status: status as QuestionStatus | undefined,

@@ -1,0 +1,296 @@
+/*
+ * Alternate "Materia" theme, built on @bruceblay/materia-ui-css (FF7-style menus).
+ *
+ * Everything here is scoped to html[data-theme="materia"], so the default theme is
+ * untouched. Most of the look comes from remapping the app's CSS variables (which the
+ * Tailwind colors read from); the rest re-skins shared components by their data-slot
+ * attributes and a few raw elements.
+ */
+/* The package CSS itself (fonts, --mako-* tokens) is imported from App.js. */
+
+html[data-theme="materia"] {
+  /* Design-system colors (global.css) */
+  --primary-color: #38c8e8;
+  --desaturated-primary: #7cc4d8;
+  --dark-color: #7cf4ff;
+  --light-color: #1c2a80;
+  --text-color: #f0f0f4;
+  --subtitle-color: #9a9cb8;
+  --subtitle-color-dark: #b4b6cc;
+  --line-color: #989aa8;
+  --light-line-color: #34366c;
+  --light-font-color: #72748c;
+  --light-background: #06061c;
+  --page-background: #000;
+  --red: #e83838;
+  --red-light: #3a1020;
+  --red-light-border: #7a2030;
+  --red-dark: #ff7070;
+  --annotation-color: #f0e442;
+  --light-yellow: #3c3810;
+  --light-red: #401c14;
+  --light-blue: #10307a;
+  --light-green: #104a30;
+  --heading-font: var(--mako-font);
+  --body-font: var(--mako-font);
+
+  /* shadcn colors (HSL triplets) */
+  --background: 240 100% 6%;
+  --foreground: 240 20% 95%;
+  --card: 240 100% 18%;
+  --card-foreground: 240 20% 95%;
+  --card-subtle: 240 80% 14%;
+  --popover: 240 100% 14%;
+  --popover-foreground: 240 20% 95%;
+  --primary: 191 79% 56%;
+  --primary-foreground: 240 100% 8%;
+  --secondary: 240 60% 20%;
+  --secondary-foreground: 240 20% 95%;
+  --muted: 240 60% 16%;
+  --muted-foreground: 235 12% 62%;
+  --accent: 240 60% 22%;
+  --accent-foreground: 240 20% 95%;
+  --destructive: 0 79% 56%;
+  --destructive-foreground: 240 20% 95%;
+  --border: 236 15% 45%;
+  --input: 236 15% 45%;
+  --ring: 191 79% 56%;
+  --radius: var(--mako-radius);
+
+  color-scheme: dark;
+}
+
+/* Form controls reset `font`, which would drop font-size-adjust, so set it on everything. */
+html[data-theme="materia"] * {
+  font-size-adjust: 0.62;
+}
+
+html[data-theme="materia"] body {
+  background: #000;
+  color: var(--mako-ink);
+  font-family: var(--mako-font);
+  /* Reactor7 is drawn small for its em size; normalize it to read like a normal font. */
+  font-size-adjust: 0.62;
+  text-shadow: var(--mako-text-shadow);
+  -webkit-font-smoothing: none;
+}
+
+/* Dark backdrop so the blue menu windows (cards) stand out, as in FF7's menus.
+   The sidebar keeps the window gradient. */
+html[data-theme="materia"] #root > div {
+  background: #000;
+}
+html[data-theme="materia"] nav {
+  background:
+    radial-gradient(ellipse 95% 95% at 0% 0%, var(--mako-win-tl) 0%, transparent 74%),
+    radial-gradient(ellipse 95% 95% at 100% 100%, var(--mako-win-br) 0%, transparent 74%),
+    linear-gradient(135deg, var(--mako-win-tl), var(--mako-win-br));
+}
+
+html[data-theme="materia"] h1,
+html[data-theme="materia"] h2,
+html[data-theme="materia"] h3 {
+  font-family: var(--mako-font);
+  font-weight: 400;
+  color: var(--mako-ink);
+  letter-spacing: 0.04em;
+}
+
+/* Hard-coded light surfaces become transparent so the window gradient shows through. */
+html[data-theme="materia"] .bg-white,
+html[data-theme="materia"] .bg-background {
+  background-color: transparent;
+}
+
+html[data-theme="materia"] a {
+  color: var(--mako-ink-label);
+}
+html[data-theme="materia"] a:hover {
+  color: var(--mako-ink-label-hi);
+}
+
+/* Clickable things keep the normal pointing-hand cursor. */
+html[data-theme="materia"] a,
+html[data-theme="materia"] button:not(:disabled),
+html[data-theme="materia"] [role="tab"],
+html[data-theme="materia"] .cursor-pointer {
+  cursor: pointer;
+}
+
+/* Cards → menu windows */
+html[data-theme="materia"] [data-slot="card"],
+html[data-theme="materia"] [data-slot="dialog-content"],
+html[data-theme="materia"] [data-slot="select-content"],
+html[data-theme="materia"] [data-slot="combobox-content"] {
+  background:
+    radial-gradient(ellipse 95% 95% at 0% 0%, var(--mako-win-tl) 0%, transparent 74%),
+    radial-gradient(ellipse 95% 95% at 100% 0%, var(--mako-win-tr) 0%, transparent 74%),
+    radial-gradient(ellipse 95% 95% at 0% 100%, var(--mako-win-bl) 0%, transparent 74%),
+    radial-gradient(ellipse 95% 95% at 100% 100%, var(--mako-win-br) 0%, transparent 74%),
+    linear-gradient(135deg, var(--mako-win-tl), var(--mako-win-br));
+  border: 2px solid var(--mako-border-light);
+  border-radius: var(--mako-radius);
+  box-shadow:
+    inset 0 0 0 1px var(--mako-border-mid),
+    inset 0 0 0 2px var(--mako-border-inner),
+    inset 0 0 0 3px var(--mako-border-shadow),
+    0 0 0 1px var(--mako-border-slope),
+    0 0 0 2px var(--mako-border-outer),
+    0 3px 10px #000000bf;
+  color: var(--mako-ink);
+}
+
+/* Buttons → bevelled menu buttons */
+/* Raw buttons that set their own background (e.g. packetizing cells) keep it. */
+html[data-theme="materia"] button:not([data-slot]):not([role="tab"]):not([class*="bg-"]):not(.text-muted-foreground),
+html[data-theme="materia"] [data-slot="button"][data-variant="default"],
+html[data-theme="materia"] [data-slot="button"][data-variant="outline"],
+html[data-theme="materia"] [data-slot="button"][data-variant="secondary"] {
+  font-family: var(--mako-font);
+  color: var(--mako-ink);
+  text-shadow: var(--mako-text-shadow);
+  background:
+    radial-gradient(ellipse 95% 95% at 0% 0%, var(--mako-win-tl) 0%, transparent 74%),
+    radial-gradient(ellipse 95% 95% at 100% 100%, var(--mako-win-br) 0%, transparent 74%),
+    linear-gradient(135deg, var(--mako-win-tl), var(--mako-win-br));
+  border: 2px solid var(--mako-border-light);
+  border-radius: var(--mako-radius);
+  box-shadow:
+    inset 0 0 0 1px var(--mako-border-mid),
+    inset 0 0 0 2px var(--mako-border-inner),
+    0 0 0 1px var(--mako-border-slope),
+    0 0 0 2px var(--mako-border-outer);
+}
+html[data-theme="materia"] button:hover:not(:disabled),
+html[data-theme="materia"] [data-slot="button"]:hover:not(:disabled) {
+  color: var(--mako-ink-label-hi);
+}
+
+/* Quiet buttons (ghost, link, tabs, inline "Claim" actions) stay flat. */
+html[data-theme="materia"] [data-slot="button"][data-variant="ghost"],
+html[data-theme="materia"] [data-slot="button"][data-variant="link"],
+html[data-theme="materia"] [role="tab"],
+html[data-theme="materia"] button.text-muted-foreground {
+  background: none;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+/* Tabs: the FF7 hand points at the selected one. */
+/* The tab bar is a menu window too, like the cards. */
+html[data-theme="materia"] [data-slot="tabs-list"] {
+  height: auto;
+  gap: 4px;
+  padding: 8px 14px 8px 18px;
+  background:
+    radial-gradient(ellipse 95% 95% at 0% 0%, var(--mako-win-tl) 0%, transparent 74%),
+    radial-gradient(ellipse 95% 95% at 100% 0%, var(--mako-win-tr) 0%, transparent 74%),
+    radial-gradient(ellipse 95% 95% at 0% 100%, var(--mako-win-bl) 0%, transparent 74%),
+    radial-gradient(ellipse 95% 95% at 100% 100%, var(--mako-win-br) 0%, transparent 74%),
+    linear-gradient(135deg, var(--mako-win-tl), var(--mako-win-br));
+  border: 2px solid var(--mako-border-light);
+  border-radius: var(--mako-radius);
+  box-shadow:
+    inset 0 0 0 1px var(--mako-border-mid),
+    inset 0 0 0 2px var(--mako-border-inner),
+    inset 0 0 0 3px var(--mako-border-shadow),
+    0 0 0 1px var(--mako-border-slope),
+    0 0 0 2px var(--mako-border-outer),
+    0 3px 10px #000000bf;
+}
+html[data-theme="materia"] [role="tab"] {
+  position: relative;
+  padding-left: 30px;
+  color: var(--mako-ink-muted);
+}
+html[data-theme="materia"] [role="tab"][data-state="active"] {
+  background: none;
+  color: var(--mako-ink);
+  box-shadow: none;
+}
+html[data-theme="materia"] [role="tab"][data-state="active"]::before {
+  content: "";
+  position: absolute;
+  left: -8px;
+  top: 50%;
+  width: 35px;
+  height: 22px;
+  margin-top: -11px;
+  background: var(--mako-cursor-url) no-repeat center / contain;
+  image-rendering: pixelated;
+  filter: drop-shadow(2px 3px 1px #000000d9);
+  pointer-events: none;
+}
+
+/* Text fields → dashed underline fields */
+html[data-theme="materia"] input:not([type="checkbox"]):not([type="radio"]),
+html[data-theme="materia"] textarea,
+html[data-theme="materia"] select {
+  font-family: var(--mako-font);
+  color: var(--mako-ink);
+  caret-color: var(--mako-ink);
+  text-shadow: var(--mako-text-shadow);
+  background-color: rgba(0, 0, 32, 0.45);
+  border: 1px solid var(--mako-border-inner);
+  border-radius: var(--mako-radius);
+}
+html[data-theme="materia"] input:focus,
+html[data-theme="materia"] textarea:focus,
+html[data-theme="materia"] select:focus {
+  outline: 1px solid var(--mako-ink-label);
+  outline-offset: 1px;
+}
+
+/* Tables (packetizing grid etc.) */
+html[data-theme="materia"] table,
+html[data-theme="materia"] th,
+html[data-theme="materia"] td {
+  border-color: var(--mako-border-inner);
+}
+html[data-theme="materia"] th {
+  color: var(--mako-ink-label);
+}
+
+/* Rich-text editor: light ink on the window, flat toolbar buttons. */
+html[data-theme="materia"] .mdxeditor,
+html[data-theme="materia"] [contenteditable="true"] {
+  color: var(--mako-ink);
+  font-family: var(--mako-font);
+  caret-color: var(--mako-ink);
+}
+html[data-theme="materia"] .mdxeditor [role="toolbar"],
+html[data-theme="materia"] .mdxeditor-toolbar {
+  background: rgba(0, 0, 32, 0.45);
+}
+html[data-theme="materia"] .mdxeditor button,
+html[data-theme="materia"] .mdxeditor [role="toolbar"] button {
+  background: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  color: var(--mako-ink) !important;
+}
+html[data-theme="materia"] .mdxeditor [role="toolbar"] svg {
+  color: var(--mako-ink);
+  fill: currentColor;
+}
+html[data-theme="materia"] .mdxeditor button[data-state="on"],
+html[data-theme="materia"] .mdxeditor button:hover {
+  color: var(--mako-ink-label-hi);
+  background: rgba(56, 200, 232, 0.15);
+}
+
+html[data-theme="materia"] .Toastify__toast {
+  font-family: var(--mako-font);
+}
+
+/* Status-colored chips (packetizing cells): the default theme's dark text on a dark tint
+   would vanish, so use light ink with a colored edge instead. */
+html[data-theme="materia"] .bg-status-blue,
+html[data-theme="materia"] .bg-status-green,
+html[data-theme="materia"] .bg-status-yellow,
+html[data-theme="materia"] .bg-status-red {
+  color: var(--mako-ink) !important;
+}
+html[data-theme="materia"] .bg-status-blue { box-shadow: inset 3px 0 0 var(--mako-ink-label); }
+html[data-theme="materia"] .bg-status-green { box-shadow: inset 3px 0 0 var(--mako-ink-green); }
+html[data-theme="materia"] .bg-status-yellow { box-shadow: inset 3px 0 0 var(--mako-ink-yellow); }

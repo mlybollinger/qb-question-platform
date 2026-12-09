@@ -21,6 +21,7 @@ module.exports = {
         stroke: "var(--line-color)",
         "stroke-light": "var(--light-line-color)",
         canvas: "var(--light-background)",
+        page: "var(--page-background)",
         danger: "var(--red)",
         "danger-bg": "var(--red-light)",
         "danger-border": "var(--red-light-border)",

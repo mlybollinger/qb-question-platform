@@ -13,6 +13,7 @@
   --light-line-color: #E8E8E8;
   --light-font-color: #A7A7A7;
   --light-background: #F8F8F8;
+  --page-background: #EFEFF3; /* behind cards, so white cards stand out */
   --red: #CC0000;
   --red-light: #FEE2E2;
   --red-light-border: #F9CCCC; 

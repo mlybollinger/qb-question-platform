@@ -1,10 +1,22 @@
 import prisma from '../lib/prisma';
-import { Prisma, TournamentCategory } from '@prisma/client';
+import { Prisma, TournamentCategory, TournamentRole } from '@prisma/client';
 import { getAll as getAllQuestions } from "./question.service";
 import { Category, Question } from '@prisma/client';
 import { getCategoryTree } from '../controllers/tournament.controller';
 
+const memberUserSelect = { id: true, username: true, firstName: true, lastName: true } as const;
+
 export const getAll = () => prisma.tournament.findMany();
+
+/** The sets the user holds a role on, each with that user's roles (`myRoles`). */
+export const getAllForUser = async (userId: number) => {
+  const tournaments = await prisma.tournament.findMany({
+    where: { roles: { some: { userId } } },
+    include: { roles: { where: { userId }, select: { roleName: true } } },
+    orderBy: { id: 'asc' },
+  });
+  return tournaments.map(({ roles, ...t }) => ({ ...t, myRoles: roles.map((r) => r.roleName) }));
+};
 
 interface CategoryTreeNode extends Category {
   children: CategoryTreeNode[]
@@ -22,7 +34,7 @@ interface CategoryTree {
 
 export const getById = (id: number) => prisma.tournament.findUnique({
     where: { id },
-    include: { roles: { include: { user: true } }, tournamentCategories: true },
+    include: { roles: { include: { user: { select: memberUserSelect } } }, tournamentCategories: true },
 });
 
 export const getQuestionCounts = (id: number) => prisma.question.groupBy({
@@ -43,7 +55,10 @@ export const create = (data: {
   numberOfPackets?: number;
   questionsPerPacket?: number;
   distribution?: Prisma.InputJsonValue;
-}) => prisma.tournament.create({ data });
+}, creatorId: number) => prisma.tournament.create({
+  // The creator becomes an editor, otherwise nobody could open the new set.
+  data: { ...data, roles: { create: { userId: creatorId, roleName: 'editor' } } },
+});
 
 export const update = (
   id: number,
@@ -198,3 +213,48 @@ const assembleQuestionTreeHelper = async (runningTree: any) => {
   return [...terminalNodes, ...restOfTree];
 
 }
+// ── Members ──────────────────────────────────────────────────────────────────
+
+class HttpError extends Error {
+  constructor(message: string, public status: number) { super(message); }
+}
+
+/** Members of a set, one entry per user, with all of their roles. */
+export const getMembers = async (tournamentId: number) => {
+  const rows = await prisma.tournamentRoleAssignment.findMany({
+    where: { tournamentId },
+    include: { user: { select: memberUserSelect } },
+    orderBy: [{ userId: 'asc' }, { roleName: 'asc' }],
+  });
+  const byUser = new Map<number, { user: typeof rows[number]['user']; roles: TournamentRole[] }>();
+  for (const row of rows) {
+    const entry = byUser.get(row.userId) ?? { user: row.user, roles: [] };
+    entry.roles.push(row.roleName);
+    byUser.set(row.userId, entry);
+  }
+  return [...byUser.values()].map(({ user, roles }) => ({ ...user, roles }));
+};
+
+export const addMember = async (tournamentId: number, username: string, role: TournamentRole) => {
+  const user = await prisma.user.findUnique({ where: { username }, select: { id: true } });
+  if (!user) throw new HttpError(`No user named "${username}"`, 404);
+  await prisma.tournamentRoleAssignment.upsert({
+    where: { tournamentId_userId_roleName: { tournamentId, userId: user.id, roleName: role } },
+    create: { tournamentId, userId: user.id, roleName: role },
+    update: {},
+  });
+  return getMembers(tournamentId);
+};
+
+/** Removes one role, or every role when none is given. A set always keeps at least one member. */
+export const removeMember = async (tournamentId: number, userId: number, role?: TournamentRole) =>
+  prisma.$transaction(async (tx) => {
+    const { count } = await tx.tournamentRoleAssignment.deleteMany({
+      where: { tournamentId, userId, ...(role ? { roleName: role } : {}) },
+    });
+    if (count === 0) throw new HttpError('That user has no such role on this set', 404);
+    if ((await tx.tournamentRoleAssignment.count({ where: { tournamentId } })) === 0) {
+      throw new HttpError("Can't remove the last member of a set", 400);
+    }
+    return null;
+  }).then(() => getMembers(tournamentId));

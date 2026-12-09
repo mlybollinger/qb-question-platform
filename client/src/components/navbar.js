@@ -1,11 +1,13 @@
 import { Link, useParams } from "react-router-dom";
 import { FaBell, FaChevronDown } from "react-icons/fa";
+import { useTheme } from "../lib/theme";
 
 const setName = "2023 Chicago Open";
 
 export default function Navbar() {
   const { tournamentId } = useParams();
   const t = `/tournament/${tournamentId}`;
+  const [theme, setTheme] = useTheme();
   return (
     <nav className="flex flex-col bg-transparent w-[200px] min-w-[200px] border-0 border-r border-solid border-stroke">
       <div
@@ -53,6 +55,13 @@ export default function Navbar() {
           </Link>
         </ul>
       </ul>
+      <label className="mt-auto flex items-center gap-2 px-5 py-4 text-sm text-ink-subtle-dark border-0 border-t border-solid border-stroke-light">
+        Theme
+        <select value={theme} onChange={(e) => setTheme(e.target.value)} className="min-w-0 flex-1 cursor-pointer">
+          <option value="default">Default</option>
+          <option value="materia">Materia</option>
+        </select>
+      </label>
     </nav>
   );
 }

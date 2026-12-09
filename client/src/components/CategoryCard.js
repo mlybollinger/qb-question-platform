@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router";
 import { Button } from "@/components/ui/button"
 import { toast } from "react-toastify";
 import { claimQuestion } from "../lib/api";
+import { cn } from "@/lib/utils";
 
 import {
   Card,
@@ -79,14 +80,14 @@ function getAnswer(question) {
     <CardContent>
       <div className="flex flex-col w-full gap-4">
         <div className="group flex items-center gap-2">
-          <div className="flex flex-wrap items-center gap-2"><span>Tossups:</span>{tossups.map((tossup) => <Button key={tossup.id} variant={claimVariant(tossup)} className={claimClass(tossup)} onClick={() => navigate(`/tournament/${tournamentId}/editor/${tossup.id}`)}>{getAnswer(tossup)}</Button>)}</div>
-          <button type="button" onClick={() => claim("tossup")} className="flex items-center gap-1 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-50 hover:!opacity-100 whitespace-nowrap">
+          <div className="flex flex-wrap items-center gap-2"><span>Tossups:</span>{tossups.map((tossup) => <Button key={tossup.id} variant={claimVariant(tossup)} className={cn("answer cursor-pointer", claimClass(tossup))} onClick={() => navigate(`/tournament/${tournamentId}/editor/${tossup.id}`)}>{getAnswer(tossup)}</Button>)}</div>
+          <button type="button" onClick={() => claim("tossup")} className="flex cursor-pointer items-center gap-1 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-50 group-has-[.answer:hover]:!opacity-0 hover:!opacity-100 whitespace-nowrap">
             <Plus className="size-4" /> Claim tossup
           </button>
         </div>
         <div className="group flex items-center gap-2">
-          <div className="flex flex-wrap items-center gap-2"><span>Bonuses:</span>{bonuses.map((bonus) => <Button key={bonus.id} variant={claimVariant(bonus)} className={claimClass(bonus)} onClick={() => navigate(`/tournament/${tournamentId}/editor/${bonus.id}`)}>{getAnswer(bonus)}</Button>)}</div>
-          <button type="button" onClick={() => claim("bonus")} className="flex items-center gap-1 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-50 hover:!opacity-100 whitespace-nowrap">
+          <div className="flex flex-wrap items-center gap-2"><span>Bonuses:</span>{bonuses.map((bonus) => <Button key={bonus.id} variant={claimVariant(bonus)} className={cn("answer cursor-pointer", claimClass(bonus))} onClick={() => navigate(`/tournament/${tournamentId}/editor/${bonus.id}`)}>{getAnswer(bonus)}</Button>)}</div>
+          <button type="button" onClick={() => claim("bonus")} className="flex cursor-pointer items-center gap-1 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-50 group-has-[.answer:hover]:!opacity-0 hover:!opacity-100 whitespace-nowrap">
             <Plus className="size-4" /> Claim bonus
           </button>
         </div>

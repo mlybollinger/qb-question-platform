@@ -22,7 +22,6 @@ export default function QuestionEditor() {
       .then((question) => {
         if (question.tossup) {
           setText(question.tossup.questionText + '\nANSWER: ' + question.tossup.answer);
-          setQuestionType('tossup');
         } else if (question.bonus) {
           const bonusText =
             question.bonus.bonusLeadin +
@@ -32,8 +31,11 @@ export default function QuestionEditor() {
               ''
             );
           setText(bonusText);
-          setQuestionType('bonus');
+        } else if (question.claim && question.questionType === 'tossup') {
+          // Claimed but not yet written: start from the claimed answer.
+          setText(`\nANSWER: ${question.claim.answer}`);
         }
+        setQuestionType(question.questionType);
         setSelectedCategory(question.category);
         setStatus(question.status);
       })

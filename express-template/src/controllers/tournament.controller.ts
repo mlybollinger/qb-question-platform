@@ -1,8 +1,11 @@
 import { Request, Response } from 'express';
 import * as tournamentService from '../services/tournament.service';
+import * as packetService from '../services/packet.service';
+import { AuthRequest } from '../middleware/auth.middleware';
+import { TournamentRole } from '@prisma/client';
 
-export const getAll = async (_req: Request, res: Response) => {
-  const tournaments = await tournamentService.getAll();
+export const getAll = async (req: AuthRequest, res: Response) => {
+  const tournaments = await tournamentService.getAllForUser(Number(req.userId));
   res.json(tournaments);
 };
 
@@ -12,9 +15,9 @@ export const getById = async (req: Request, res: Response) => {
   res.json(tournament);
 };
 
-export const create = async (req: Request, res: Response) => {
+export const create = async (req: AuthRequest, res: Response) => {
   try {
-    const tournament = await tournamentService.create(req.body);
+    const tournament = await tournamentService.create(req.body, Number(req.userId));
     res.status(201).json(tournament);
   } catch (err: any) {
     res.status(400).json({ error: err.message });
@@ -107,3 +110,46 @@ export const getDistro = async (req: Request, res: Response) => {
   }
   
 }
+
+export const packetize = async (req: Request, res: Response) => {
+  try {
+    res.json(await packetService.packetizeTournament(parseInt(req.params.id)));
+  } catch (err: any) {
+    res.status(400).json({ error: err.message });
+  }
+};
+
+const ROLES = Object.values(TournamentRole);
+
+export const getMembers = async (req: Request, res: Response) => {
+  res.json(await tournamentService.getMembers(parseInt(req.params.id)));
+};
+
+export const addMember = async (req: Request, res: Response) => {
+  const { username, role } = req.body ?? {};
+  if (typeof username !== 'string' || !username.trim()) {
+    return res.status(400).json({ error: 'username is required' });
+  }
+  if (!ROLES.includes(role)) {
+    return res.status(400).json({ error: `role must be one of: ${ROLES.join(', ')}` });
+  }
+  try {
+    res.status(201).json(await tournamentService.addMember(parseInt(req.params.id), username.trim(), role));
+  } catch (err: any) {
+    res.status(err.status ?? 400).json({ error: err.message });
+  }
+};
+
+export const removeMember = async (req: Request, res: Response) => {
+  const userId = parseInt(req.params.userId);
+  const role = req.query.role as string | undefined;
+  if (!Number.isInteger(userId)) return res.status(400).json({ error: 'Invalid userId' });
+  if (role !== undefined && !ROLES.includes(role as TournamentRole)) {
+    return res.status(400).json({ error: `role must be one of: ${ROLES.join(', ')}` });
+  }
+  try {
+    res.json(await tournamentService.removeMember(parseInt(req.params.id), userId, role as TournamentRole | undefined));
+  } catch (err: any) {
+    res.status(err.status ?? 400).json({ error: err.message });
+  }
+};

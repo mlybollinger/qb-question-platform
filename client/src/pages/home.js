@@ -1,17 +1,19 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { getTournament, getTournamentQuestionCounts, getTournaments } from '../lib/api';
+import { getTournamentQuestionCounts, getTournaments } from '../lib/api';
 
 export default function Home() {
   const [tournament, setTournament] = useState(null)
   const [counts, setCounts] = useState(null);
+  const [noSets, setNoSets] = useState(false);
 
-  
   useEffect(() => {
     const sequence = async () => {
+      // Only sets the user is a writer or editor on come back.
       const tournaments = await getTournaments();
+      if (tournaments.length === 0) { setNoSets(true); return; }
       setTournament(tournaments[0]);
-      const counts = await getTournamentQuestionCounts(tournaments[0]?.id);
+      const counts = await getTournamentQuestionCounts(tournaments[0].id);
       for (const status of ["written", "edited", "proofread"]) {
         if (!counts.some((data) => data.status === status)) {
           counts.push({ status: status, _count: { _all: 0}});
@@ -20,13 +22,17 @@ export default function Home() {
       setCounts(counts);
     }
 
-    try {
-      sequence()
-    } catch (err) {
-      console.error(err)
-    }
+    sequence().catch(console.error);
   }, [])
 
+  if (noSets) {
+    return (
+      <div className="flex flex-col items-center justify-center gap-4 h-full">
+        <h2 className="m-0">You're not on any sets yet.</h2>
+        <p className="m-0 text-ink-subtle-dark">Ask a set's editor to add you as a writer or editor.</p>
+      </div>
+    );
+  }
 
   // useEffect(() => {
   //   getTournamentQuestionCounts(tournament?.id).then(setCounts).catch(console.error);

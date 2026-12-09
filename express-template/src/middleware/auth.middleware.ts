@@ -4,6 +4,8 @@ import jwt from 'jsonwebtoken';
 export interface AuthRequest extends Request {
   userId?: number;
   username?: string;
+  /** Set ids a list endpoint is limited to (see scopeToMemberTournaments). */
+  tournamentScope?: number[];
 }
 
 export const requireAuth = (req: AuthRequest, res: Response, next: NextFunction) => {
@@ -18,7 +20,7 @@ export const requireAuth = (req: AuthRequest, res: Response, next: NextFunction)
 
   try {
     const payload = jwt.verify(token, secret) as jwt.JwtPayload;
-    req.userId = payload.sub as unknown as number;
+    req.userId = Number(payload.sub);
     req.username = payload.username as string;
     next();
   } catch {

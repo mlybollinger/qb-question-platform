@@ -39,13 +39,16 @@ model User {
 
 model Category {
   id        Int                @id @default(autoincrement())
-  name      String             @unique
+  name      String
   parentId Int?          
   questions Question[]
   children  Category[] @relation("ParentCategory")
   parent Category? @relation("ParentCategory", fields: [parentId], references: [id])
   tournamentCategories TournamentCategory[]
 
+  // Names only need to be unique among siblings, so a group can have a
+  // same-named child (e.g. "Social Science" > "Social Science").
+  @@unique([name, parentId])
   @@map("category")
 }
 
@@ -160,6 +163,7 @@ model TournamentRoleAssignment {
   tournament   Tournament     @relation(fields: [tournamentId], references: [id])
   user         User           @relation(fields: [userId], references: [id])
 
+  @@unique([tournamentId, userId, roleName])
   @@map("tournament_role")
 }
 

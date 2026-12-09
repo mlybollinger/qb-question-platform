@@ -45,7 +45,13 @@ export default function AllQuestions() {
       <Tabs defaultValue={tabNames?.[0]} className="flex flex-col gap-6"> 
         <TabsList>
           {tabNames?.map((tabName) => {
-            return <TabsTrigger key={tabName} value={tabName}>{tabName}</TabsTrigger>
+            return <TabsTrigger
+              key={tabName}
+              value={tabName}
+              className="cursor-pointer px-3 data-[state=active]:bg-primary-light data-[state=active]:text-primary data-[state=active]:font-semibold data-[state=active]:shadow-sm"
+            >
+              {tabName}
+            </TabsTrigger>
           })}
         </TabsList>
        

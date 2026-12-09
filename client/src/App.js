@@ -1,5 +1,7 @@
 import React from "react";
 import "./global.css";
+import "@bruceblay/materia-ui-css/mako.css";
+import "./styles/materia-theme.css";
 import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
 import Navbar from "./components/navbar";
 import SetAdmin from "./pages/setAdmin";
@@ -13,6 +15,7 @@ import Home from "./pages/home";
 import SetOverview from "./pages/setOverview";
 import Login from "./pages/login";
 import ProtectedRoute from "./components/ProtectedRoute";
+import SetAccessGuard from "./components/SetAccessGuard";
 
 function NoMatch() {
   return (
@@ -27,7 +30,7 @@ function TournamentLayout() {
   return (
     <div className="flex w-full">
       <Navbar />
-      <div className="flex-auto overflow-x-auto py-4 px-8">
+      <div className="flex-auto overflow-x-auto py-4 px-8 bg-page">
         <Routes>
           <Route path="editor" element={<QuestionWriter />} />
           <Route path="editor/:questionId" element={<QuestionEditor />} />
@@ -54,7 +57,7 @@ function App() {
         <Routes>
           <Route path="/login" element={<Login />} />
           <Route path="/" element={<ProtectedRoute><Home /></ProtectedRoute>} />
-          <Route path="/tournament/:tournamentId/*" element={<ProtectedRoute><TournamentLayout /></ProtectedRoute>} />
+          <Route path="/tournament/:tournamentId/*" element={<ProtectedRoute><SetAccessGuard><TournamentLayout /></SetAccessGuard></ProtectedRoute>} />
           <Route path="*" element={<NoMatch />} />
         </Routes>
       </Router>

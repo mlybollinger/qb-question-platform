@@ -1,9 +1,9 @@
 import { Request, Response } from 'express';
 import * as packetService from '../services/packet.service';
+import { AuthRequest } from '../middleware/auth.middleware';
 
-export const getAll = async (req: Request, res: Response) => {
-  const tournamentId = req.query.tournamentId ? parseInt(req.query.tournamentId as string) : undefined;
-  const packets = await packetService.getAll(tournamentId);
+export const getAll = async (req: AuthRequest, res: Response) => {
+  const packets = await packetService.getAll({ in: req.tournamentScope ?? [] });
   res.json(packets);
 };
 
@@ -40,10 +40,10 @@ export const remove = async (req: Request, res: Response) => {
   }
 };
 
-export const packetize = async (req: Request, res: Response) => {
+export const move = async (req: Request, res: Response) => {
   try {
-    const packet = await packetService.packetize(parseInt(req.params.id));
-    res.json(packet);
+    const { questionId, packetId, questionNumber } = req.body;
+    res.json(await packetService.moveQuestion({ questionId, packetId, questionNumber }));
   } catch (err: any) {
     res.status(400).json({ error: err.message });
   }

@@ -3,6 +3,10 @@ import ReactDOM from 'react-dom/client';
 import './index.css';
 import App from './App';
 import reportWebVitals from './reportWebVitals';
+import { applyTheme, getStoredTheme } from './lib/theme';
+
+// Apply the saved theme before the first render so there's no flash.
+applyTheme(getStoredTheme());
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(

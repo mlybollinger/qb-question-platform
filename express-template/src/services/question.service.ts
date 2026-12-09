@@ -15,6 +15,7 @@ const questionInclude = {
   bonus: { include: { parts: true } },
   author: { select: { id: true, username: true } },
   category: true,
+  claim: true,
 } as const;
 
 function runValidation(body: { tossup?: any; bonus?: any }): ValidationErrors {
@@ -33,7 +34,7 @@ function runValidation(body: { tossup?: any; bonus?: any }): ValidationErrors {
   return {};
 }
 
-export const getAll = (filters?: { tournamentId?: number; authorId?: number; questionType?: QuestionType; status?: QuestionStatus }) =>
+export const getAll = (filters?: { tournamentId?: number | { in: number[] }; authorId?: number; questionType?: QuestionType; status?: QuestionStatus }) =>
   prisma.question.findMany({
     where: filters,
     include: questionInclude,
@@ -149,18 +150,37 @@ export const update = async (
     if (Object.keys(errors).length > 0) throw new ValidationError(errors);
   }
 
+  // A claimed question has no tossup/bonus row yet, so writing it for the first
+  // time must create that row (upsert) and move it out of the "claimed" status.
+  const existing = await prisma.question.findUniqueOrThrow({ where: { id }, select: { status: true } });
+  const addsContent = Boolean(tossup || bonus);
+  if (existing.status === 'claimed' && addsContent && (rest.status === undefined || rest.status === 'claimed')) {
+    rest.status = 'written';
+  }
+
   return prisma.question.update({
     where: { id },
     data: {
       ...rest,
-      tossup: tossup ? { update: tossup } : undefined,
+      tossup: tossup ? {
+        upsert: {
+          create: tossup as { questionText: string; answer: string },
+          update: tossup,
+        },
+      } : undefined,
       bonus: bonus ? {
-        update: {
-          bonusLeadin: bonus.bonusLeadin,
-          parts: bonus.parts ? {
-            deleteMany: {},
-            create: bonus.parts,
-          } : undefined,
+        upsert: {
+          create: {
+            bonusLeadin: bonus.bonusLeadin,
+            parts: bonus.parts ? { create: bonus.parts } : undefined,
+          },
+          update: {
+            bonusLeadin: bonus.bonusLeadin,
+            parts: bonus.parts ? {
+              deleteMany: {},
+              create: bonus.parts,
+            } : undefined,
+          },
         },
       } : undefined,
     },

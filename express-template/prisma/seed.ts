@@ -87,47 +87,32 @@ async function main() {
     },
   });
 
+  // demo was inserted with an explicit id, so move the id sequence past it;
+  // otherwise the next user created through the API collides with id 1.
+  await prisma.$executeRaw`SELECT setval(pg_get_serial_sequence('"user"', 'id'), (SELECT MAX(id) FROM "user"))`;
+
   // ── Categories ────────────────────────────────────────────────────────────
-  const categoryTree: Record<string, string | null> = {
-    Literature: null,
-    History: null,
-    Science: null,
-    RMP: null,
-    Arts: null,
-    'Social Science': null,
-    Other: null,
-    'American Literature': 'Literature',
-    'British Literature': 'Literature',
-    'European Literature': 'Literature',
-    'World Literature': 'Literature',
-    'American History': 'History',
-    'European History': 'History',
-    'World History': 'History',
-    'Other History': 'History',
-    Biology: 'Science',
-    Chemistry: 'Science',
-    Physics: 'Science',
-    'Other Science': 'Science',
-    Religion: 'RMP',
-    Mythology: 'RMP',
-    Philosophy: 'RMP',
-    'Painting/Sculpture': 'Arts',
-    'Classical Music': 'Arts',
-    'Other Fine Arts': 'Arts',
+  // Top-level groups, each with its leaf categories. "Social Science" and
+  // "Other" have a single child with the same name as the group.
+  const categoryTree: Record<string, string[]> = {
+    Literature: ['American Literature', 'British Literature', 'European Literature', 'World Literature'],
+    History: ['American History', 'European History', 'World History', 'Other History'],
+    Science: ['Biology', 'Chemistry', 'Physics', 'Other Science'],
+    RMP: ['Religion', 'Mythology', 'Philosophy'],
+    Arts: ['Painting/Sculpture', 'Classical Music', 'Other Fine Arts'],
+    'Social Science': ['Social Science'],
+    Other: ['Other'],
   };
 
-  const cats: Record<string, number> = {};
-  
-  for (const [name, parent] of Object.entries(categoryTree)) {
-    if (parent) {
-      const cat = await prisma.category.create({
-        data: { name, parentId: cats[parent] },
-      });
-      cats[name] = cat.id;
-    } else {
-      const cat = await prisma.category.create({
-        data: { name },
-      });
+  // Group ids and leaf ids are kept apart because a group and its child can share a name.
+  const groups: Record<string, number> = {};
+  const cats: Record<string, number> = {}; // leaf categories, used for questions
+
+  for (const [groupName, children] of Object.entries(categoryTree)) {
+    const group = await prisma.category.create({ data: { name: groupName } });
+    groups[groupName] = group.id;
+    for (const name of children) {
+      const cat = await prisma.category.create({ data: { name, parentId: group.id } });
       cats[name] = cat.id;
     }
   }
@@ -150,32 +135,29 @@ async function main() {
     },
   });
 
-  // ── Distribution constraints ──────────────────────────────────────────────
-  const leafCategories = Object.entries(categoryTree)
-    .filter(([, parent]) => parent !== null)
-    .map(([name]) => name);
-  const uniqueLeaves = [...new Set([...leafCategories, 'Social Science', 'Other'])];
+  // ── Roles ─────────────────────────────────────────────────────────────────
+  // demo can open the 2023 Chicago Open as both a writer and an editor.
+  await prisma.tournamentRoleAssignment.createMany({
+    data: [
+      { tournamentId: tournament.id, userId: user.id, roleName: 'writer' },
+      { tournamentId: tournament.id, userId: user.id, roleName: 'editor' },
+    ],
+  });
 
-const parentCategories = Object.entries(categoryTree)
-    .filter(([, parent]) => parent === null)
-    .map(([name]) => name);
-  for (const [index, name] of uniqueLeaves.entries()) {
-     {
-      await prisma.tournamentCategory.create({
-        data: { tournamentId: tournament.id, categoryId: cats[name], numTossups: 1, numBonuses: 1, displayOrder: index},
-      });
-    }
+  // ── Distribution constraints ──────────────────────────────────────────────
+  // Every leaf gets 1 tossup + 1 bonus per packet. Groups also get a row (no
+  // counts) so they appear in the tournament's category tree.
+  for (const [index, name] of Object.keys(cats).entries()) {
+    await prisma.tournamentCategory.create({
+      data: { tournamentId: tournament.id, categoryId: cats[name], numTossups: 1, numBonuses: 1, displayOrder: index },
+    });
   }
 
-  for (const [index, name] of parentCategories.entries()) {
-     {
-      await prisma.tournamentCategory.create({
-        data: { tournamentId: tournament.id, categoryId: cats[name], displayOrder: index},
-      });
-    }
-  } 
-
-  
+  for (const [index, name] of Object.keys(groups).entries()) {
+    await prisma.tournamentCategory.create({
+      data: { tournamentId: tournament.id, categoryId: groups[name], displayOrder: index },
+    });
+  }
 
   // ── Packets ───────────────────────────────────────────────────────────────
   for (let i = 1; i <= 14; i++) {
@@ -265,7 +247,7 @@ const parentCategories = Object.entries(categoryTree)
   console.log('Seed complete.');
   console.log(`  User: ${user.username} (id ${user.id})`);
   console.log(`  Tournament: "${tournament.name}" (id ${tournament.id})`);
-  console.log(`  Categories: ${Object.keys(cats).length}`);
+  console.log(`  Categories: ${Object.keys(groups).length} groups, ${Object.keys(cats).length} leaves`);
   console.log(`  Tossups: ${parsedTossups.length} → assigned to packet 1`);
   console.log(`  Bonuses: ${parsedBonuses.length} → assigned to packet 1`);
 }

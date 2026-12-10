@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { useQuestion } from '../context/questionContext';
+import { Button } from '@/components/ui/button';
 import { ComboBox } from './select/Combobox';
 import { SelectComponent } from './select/Select';
 
@@ -15,35 +17,48 @@ export function EditorFooter() {
     onSubmit,
     hasExistingQuestion,
   } = useQuestion();
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const needsCategory = Boolean(value.trim()) && !selectedCategory;
+  const canSubmit = Boolean(value.trim()) && Boolean(selectedCategory);
+  const idleLabel = hasExistingQuestion ? 'Save' : 'Submit';
 
-  // const categoryNames = categories.map((category) => category.name); 
+  const submit = async () => {
+    setIsSubmitting(true);
+    try {
+      await onSubmit(value, selectedCategory?.id);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   return (
-    <div className="flex flex-col gap-2 max-w-[800px]">
-      <div className="flex justify-between">
-        <div className="flex gap-2 items-center">
-          <div class="flex h-full py-2 items-center">
-          <span className="">Category:</span>
-          </div>
-          <ComboBox
-            options={categories}
-            selected={selectedCategory}
-            setSelected={setSelectedCategory}
-          />
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-4">
+          <label className="flex items-center gap-2">
+            <span>Category</span>
+            <ComboBox
+              options={categories}
+              selected={selectedCategory}
+              setSelected={setSelectedCategory}
+              placeholder="Choose a category"
+            />
+          </label>
+          {hasExistingQuestion && (
+            <div className="flex items-center gap-2">
+              <span>Status</span>
+              <SelectComponent options={STATUSES} value={status} setValue={setStatus} />
+            </div>
+          )}
         </div>
-        <button
-          onClick={() => onSubmit(value, selectedCategory?.id)}
-          className="bg-primary-light w-[160px] border-stroke-light justify-center text-md hover:cursor-pointer"
-        >
-          {hasExistingQuestion ? 'Save' : 'Submit'}
-        </button>
+        <div className="flex items-center gap-3">
+          {needsCategory && <span className="text-sm text-muted-foreground">Choose a category to {idleLabel.toLowerCase()}</span>}
+          <Button size="lg" className="min-w-32 px-4" onClick={submit} disabled={!canSubmit || isSubmitting}>
+            {isSubmitting ? `${hasExistingQuestion ? 'Saving' : 'Submitting'}…` : idleLabel}
+          </Button>
+        </div>
       </div>
-      {hasExistingQuestion && (
-        <div className="flex items-center gap-2">
-          Status:
-          <SelectComponent options={STATUSES} value={status} setValue={setStatus} />
-        </div>
-      )}
     </div>
   );
 }

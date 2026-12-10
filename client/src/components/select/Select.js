@@ -14,7 +14,7 @@ export function SelectComponent({options, placeholder, value, setValue}) {
     </SelectTrigger>
     <SelectContent position="item-aligned">
       <SelectGroup>
-        {options.map((option) => <SelectItem value={option}>{option}</SelectItem>) }
+        {options.map((option) => <SelectItem key={option} value={option}>{option}</SelectItem>) }
       </SelectGroup>
     </SelectContent>
   </Select>)

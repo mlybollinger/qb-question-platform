@@ -73,7 +73,7 @@ export default function QuestionEditor() {
     }
   }
 
-  if (loading) return <div className="flex flex-col gap-2 w-[80%] max-w-[1000px]">Loading…</div>;
+  if (loading) return <div className="text-muted-foreground">Loading…</div>;
 
   return (
     <QuestionContext.Provider
@@ -90,8 +90,8 @@ export default function QuestionEditor() {
         hasExistingQuestion: true,
       }}
     >
-      <h1>Edit Question</h1>
-      <div className="flex flex-col gap-2 w-[80%] max-w-[1000px]">
+      <div className="flex w-full max-w-[800px] flex-col gap-3">
+        <h2 className="m-0">Edit Question</h2>
         <EditorHeader />
         <MdxEditor />
         <EditorFooter />

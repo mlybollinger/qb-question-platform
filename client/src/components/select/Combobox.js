@@ -11,14 +11,14 @@ import {
 import { useState } from 'react'
 
 
-export function ComboBox({options, selected, setSelected}) {
+export function ComboBox({options, selected, setSelected, placeholder = ""}) {
   const anchor = useComboboxAnchor();
 
   return (
     <>
     <Combobox items={options} 
-      itemToStringLabel={(item) => item.name} highlightItemOnHover={true} onValueChange={setSelected} value={selected} defaultValue={options[0]?.name}>
-      <ComboboxInput ref={anchor} className="border border-solid" placeholder="" 
+      itemToStringLabel={(item) => item.name} highlightItemOnHover={true} onValueChange={setSelected} value={selected}>
+      <ComboboxInput ref={anchor} className="border border-solid bg-white" placeholder={placeholder}
       />
       
       <ComboboxContent anchor={anchor}>

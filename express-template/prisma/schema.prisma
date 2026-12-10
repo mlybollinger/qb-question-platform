@@ -85,7 +85,10 @@ model Question {
   bonus        Bonus?
   packetQuestions PacketQuestion[]
   claim        Claim?
+  // Maintained by database triggers (see the question_search migration).
+  searchVector Unsupported("tsvector")? @map("search_vector")
 
+  @@index([searchVector], type: Gin)
   @@map("question")
 }
 

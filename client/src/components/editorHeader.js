@@ -3,20 +3,11 @@ import { toast } from 'react-toastify';
 import { useQuestion } from '../context/questionContext';
 import { Button } from '@/components/ui/button';
 import { DeleteModal } from './modal/DeleteModal';
+import { countCharacters } from '../lib/format';
 
 export function EditorHeader() {
   const { value, hasExistingQuestion, onDelete } = useQuestion();
-  const charCount = value
-    .replace(/ANSWER:.*/g, '')
-    .replace(/\\\[10[emh]?\] ?/g, '')
-    .replace(/&#x20;?/g, '')
-    .replace(/\*\*/g, '')
-    .replace(/\*/g, '')
-    .replace(/_/g, '')
-    .replace(/`/g, '')
-    .replace(/<[^>]+>/g, '')
-    .replace(/\n/g, '')
-    .length;
+  const charCount = countCharacters(value);
 
   const copyText = async () => {
     try {

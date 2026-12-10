@@ -5,6 +5,7 @@ import { QuestionContext } from '../context/questionContext';
 import { EditorHeader } from '../components/editorHeader';
 import { MdxEditor } from '../components/mdxEditor';
 import { EditorFooter } from '../components/editorFooter';
+import { questionToText } from '../lib/format';
 import { getQuestion, getTournamentCategories, updateQuestion, deleteQuestion } from '../lib/api';
  
 export default function QuestionEditor() {
@@ -20,17 +21,8 @@ export default function QuestionEditor() {
   useEffect(() => {
     getQuestion(questionId)
       .then((question) => {
-        if (question.tossup) {
-          setText(question.tossup.questionText + '\nANSWER: ' + question.tossup.answer);
-        } else if (question.bonus) {
-          const bonusText =
-            question.bonus.bonusLeadin +
-            '\n' +
-            question.bonus.parts.reduce(
-              (prev, part) => prev + part.text + '\nANSWER: ' + part.answer + '\n',
-              ''
-            );
-          setText(bonusText);
+        if (question.tossup || question.bonus) {
+          setText(questionToText(question));
         } else if (question.claim && question.questionType === 'tossup') {
           // Claimed but not yet written: start from the claimed answer.
           setText(`\nANSWER: ${question.claim.answer}`);

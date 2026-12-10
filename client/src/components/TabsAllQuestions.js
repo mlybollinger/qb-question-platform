@@ -1,11 +1,12 @@
 import { ChevronRight } from "lucide-react";
 import { CategoryCard } from "@/components/CategoryCard";
+import { SearchBar, SearchResults } from "@/components/QuestionSearch";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 import { useCallback, useEffect, useState } from "react";
 import { getTournament, getTournamentCategoryTree } from "../lib/api";
-import { useParams } from 'react-router';
+import { useParams, useSearchParams } from "react-router-dom";
 
 // Which subcategory cards are open, kept per set for the browser session
 // so coming back from the editor leaves the page as you left it.
@@ -47,6 +48,10 @@ export default function AllQuestions() {
   const [expanded, setMany] = useExpanded(tournamentId);
   const twoColumns = useMediaQuery("(min-width: 1024px)");
 
+  // A search lives in the URL, so Back from the editor returns to the results.
+  const [searchParams] = useSearchParams();
+  const searching = Boolean(searchParams.get("q"));
+
   const fetchData = useCallback(async () => {
       try {
         const [tree, tournament] = await Promise.all([
@@ -63,14 +68,26 @@ export default function AllQuestions() {
       }
   }, [tournamentId]);
 
-  useEffect(() => { fetchData(); }, [fetchData]);
+  // Runs again on leaving a search, where statuses may have changed. A search opened
+  // from its URL also needs this, for the category filter.
+  useEffect(() => { fetchData(); }, [fetchData, searching]);
 
-  if (isLoading) return <div>Loading...</div>;
-  if (error) return <div>Failed to load questions.</div>;
+  if (!searching && isLoading) return <div>Loading...</div>;
+  if (!searching && error) return <div>Failed to load questions.</div>;
 
   const categories = categoryTree.children ?? [];
   const allIds = categories.flatMap((c) => (c.children ?? []).map((s) => s.id));
   const allOpen = allIds.length > 0 && allIds.every((id) => expanded.has(id));
+
+  if (searching) {
+    return (
+      <div className="flex w-full max-w-[800px] flex-col gap-4 pb-8">
+        <h2 className="m-0">All Questions</h2>
+        <SearchBar />
+        <SearchResults categoryTree={categoryTree} />
+      </div>
+    );
+  }
 
   return (
     <div className="flex w-full flex-col gap-6 pb-8">
@@ -82,6 +99,10 @@ export default function AllQuestions() {
         <Button variant="outline" className="cursor-pointer" onClick={() => setMany(allIds, !allOpen)}>
           {allOpen ? "Collapse all" : "Expand all"}
         </Button>
+      </div>
+
+      <div className="max-w-[800px]">
+        <SearchBar />
       </div>
 
       {/* Two independent columns, categories alternating left and right, so opening

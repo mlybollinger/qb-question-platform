@@ -1,5 +1,6 @@
 import { asyncRouter } from '../lib/asyncRouter';
 import * as tournamentController from '../controllers/tournament.controller';
+import * as searchController from '../controllers/search.controller';
 import { requireTournamentAccess, tournamentFromParam } from '../middleware/access.middleware';
 
 const router = asyncRouter();
@@ -20,6 +21,7 @@ router.delete('/:id/categories/:categoryId', member, tournamentController.remove
 router.delete('/:id', member, tournamentController.remove);
 router.get('/:id/categoryTree', member, tournamentController.getCategoryTree);
 router.get('/:id/categories', member, tournamentController.getCategories);
+router.get('/:id/search', member, searchController.search);
 router.get('/:id/distro', member, tournamentController.getDistro);
 router.get('/:id/members', member, tournamentController.getMembers);
 router.post('/:id/members', member, tournamentController.addMember);

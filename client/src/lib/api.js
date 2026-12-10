@@ -52,6 +52,9 @@ export const deleteQuestion = (id) => api.delete(`/questions/${id}`);
 export const claimQuestion = (data) => api.post('/questions/claim', data);
 export const createQuestion = (data) => api.post('/questions/', data);
 
+// Search within a set
+export const searchQuestions = (tournamentId, params) => api.get(`/tournaments/${tournamentId}/search`, { params });
+
 // Packets
 export const getPackets = (tournamentId) => api.get('/packets', { params: { tournamentId } });
 export const packetizeTournament = (id) => api.post(`/tournaments/${id}/packetize`);

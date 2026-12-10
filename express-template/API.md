@@ -211,6 +211,29 @@ Validation rules apply to any answer fields included in the request.
 
 ---
 
+## Search
+
+### `GET /tournaments/:id/search`
+Full-text search over one set's questions and answers. Claims are never returned. Members of the set only.
+
+**Query**
+| Param | Meaning |
+|---|---|
+| `q` | Required. All words must match; `"quotes"` match a phrase and `-word` excludes. No prefix matching. |
+| `types` | Comma-separated `tossup`, `bonus`. Omitted = both, empty = none. |
+| `statuses` | Comma-separated `written`, `edited`, `proofread`. Omitted = all, empty = none. |
+| `categoryIds` | Comma-separated. Subcategories are included. Omitted or empty = all. |
+| `authorIds` | Comma-separated. Omitted or empty = all. |
+| `answerOnly` | `true` to match answerlines only. |
+
+**Response** `200` — answerline matches first, then by relevance.
+```json
+{ "commonWordsOnly": false, "results": ["question"] }
+```
+`commonWordsOnly` is `true` when `q` has no searchable words (such as "the who").
+
+---
+
 ## Packets
 
 ### `GET /packets`

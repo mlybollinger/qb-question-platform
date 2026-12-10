@@ -1,4 +1,5 @@
-const HAS_UNDERLINE = /_[^_]+_/;
+// The editor's Underline button writes <u>…</u>; _…_ is the documented plain-text form.
+const HAS_UNDERLINE = /_[^_]+_|<u>[\s\S]*?\S[\s\S]*?<\/u>/i;
 
 function parseAnswerBrackets(answer: string): {
   main: string;
@@ -17,59 +18,46 @@ function parseAnswerBrackets(answer: string): {
   return { main, alternates };
 }
 
-function isQuotedInstruction(s: string): boolean {
-  return s.startsWith('"') && s.endsWith('"');
-}
+type Clause = 'accept' | 'prompt' | 'reject';
 
-function instructionType(s: string): 'prompt' | 'reject' | null {
-  const inner = s.slice(1, -1).trim().toLowerCase();
-  if (inner.startsWith('prompt')) return 'prompt';
-  if (inner.startsWith('reject')) return 'reject';
-  return null;
+/**
+ * Classifies one bracket clause. Both the quoted style ("prompt on amines") and the
+ * usual quizbowl style (prompt on amines; do not accept proteins) are understood.
+ */
+function clauseType(raw: string): Clause {
+  const text = raw.replace(/^["“”]+|["“”]+$/g, '').replace(/<\/?[a-z]+>|[*_]/gi, '').trim().toLowerCase();
+  if (text.startsWith('prompt')) return 'prompt';
+  if (/^(reject|do not accept|don't accept|do not prompt|don't prompt)\b/.test(text)) return 'reject';
+  return 'accept';
 }
 
 export function validateAnswerLine(answer: string): string | null {
+  if (!answer.trim()) return 'Answer line is empty';
   const { main, alternates } = parseAnswerBrackets(answer);
 
   if (!HAS_UNDERLINE.test(main)) {
-    return 'Answer line must have at least one underlined section (e.g. _Answer_)';
+    return 'The main answer must have at least one underlined section';
   }
 
-  type Phase = 'accept' | 'prompt' | 'reject';
-  let phase: Phase = 'accept';
-
+  const order: Clause[] = ['accept', 'prompt', 'reject'];
+  let phase = 0;
   for (const alt of alternates) {
-    if (isQuotedInstruction(alt)) {
-      const type = instructionType(alt);
-      if (!type) {
-        return `Quoted instruction "${alt}" must start with "prompt" or "reject"`;
-      }
-      if (type === 'prompt') {
-        if (phase === 'reject') {
-          return 'Prompt instructions must come before reject instructions';
-        }
-        phase = 'prompt';
-      } else {
-        phase = 'reject';
-      }
-    } else {
-      if (phase !== 'accept') {
-        return 'Accept alternates must come before prompt and reject instructions';
-      }
-      if (!HAS_UNDERLINE.test(alt)) {
-        return `Alternate answer "${alt}" must have at least one underlined section (e.g. _Answer_)`;
-      }
+    const type = order.indexOf(clauseType(alt));
+    if (type < phase) {
+      return `"${alt}" is out of order: put alternate answers first, then prompts, then rejects`;
     }
+    phase = type;
   }
 
   return null;
 }
 
+/** The final paragraph must contain the giveaway, starting "For 10 points, ". */
 export function validateTossupText(text: string): string | null {
-  const lines = text.trimEnd().split('\n');
-  const lastLine = lines[lines.length - 1].trim();
-  if (!lastLine.startsWith('For 10 points, ')) {
-    return 'Tossup text must end with a line beginning "For 10 points, "';
+  const paragraphs = text.split('\n').map((l) => l.trim()).filter(Boolean);
+  const last = (paragraphs[paragraphs.length - 1] ?? '').replace(/&#x20;/g, ' ').replace(/<\/?[a-z]+>|\*/gi, '');
+  if (!/(^|[.!?)"”]\s+)For 10 points, /.test(last)) {
+    return 'The tossup must end with a sentence beginning "For 10 points, "';
   }
   return null;
 }

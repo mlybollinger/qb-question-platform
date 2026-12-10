@@ -1,8 +1,8 @@
 import prisma from '../lib/prisma';
+import { HttpError } from '../lib/httpError';
 import { Prisma, TournamentCategory, TournamentRole } from '@prisma/client';
 import { getAll as getAllQuestions } from "./question.service";
 import { Category, Question } from '@prisma/client';
-import { getCategoryTree } from '../controllers/tournament.controller';
 
 const memberUserSelect = { id: true, username: true, firstName: true, lastName: true } as const;
 
@@ -37,28 +37,49 @@ export const getById = (id: number) => prisma.tournament.findUnique({
     include: { roles: { include: { user: { select: memberUserSelect } } }, tournamentCategories: true },
 });
 
-export const getQuestionCounts = (id: number) => prisma.question.groupBy({
-  by: ['status'],
-  where: {tournamentId: id},
-  _count: {
-    _all: true
-  }
-})
+/**
+ * The set's progress: how many questions are at each status, and how many the set needs
+ * in all (each category's tossups + bonuses per packet, times the number of packets).
+ * `needed` is 0 when the set has no distribution or packet count yet.
+ */
+export const getQuestionCounts = async (id: number) => {
+  const [rows, tournament] = await Promise.all([
+    prisma.question.groupBy({ by: ['status'], where: { tournamentId: id }, _count: { _all: true } }),
+    prisma.tournament.findUnique({
+      where: { id },
+      select: { numberOfPackets: true, tournamentCategories: { select: { numTossups: true, numBonuses: true } } },
+    }),
+  ]);
+  const counts = { claimed: 0, written: 0, edited: 0, proofread: 0 };
+  for (const row of rows) counts[row.status] = row._count._all;
+  const perPacket = (tournament?.tournamentCategories ?? [])
+    .reduce((sum, tc) => sum + (tc.numTossups ?? 0) + (tc.numBonuses ?? 0), 0);
+  return { counts, needed: perPacket * (tournament?.numberOfPackets ?? 0) };
+};
 
 
 
 
-export const create = (data: {
+export const create = async (data: {
   name: string;
   metadata?: Prisma.InputJsonValue;
   dueDate?: Date;
   numberOfPackets?: number;
   questionsPerPacket?: number;
   distribution?: Prisma.InputJsonValue;
-}, creatorId: number) => prisma.tournament.create({
-  // The creator becomes an editor, otherwise nobody could open the new set.
-  data: { ...data, roles: { create: { userId: creatorId, roleName: 'editor' } } },
-});
+}, creatorId: number) => {
+  // Every top-level group gets a row with no counts, as in the seed, so the group shows
+  // in the set's category tree and Set Admin can add its subcategories.
+  const groups = await prisma.category.findMany({ where: { parentId: null }, orderBy: { id: 'asc' }, select: { id: true } });
+  return prisma.tournament.create({
+    data: {
+      ...data,
+      // The creator becomes an editor, otherwise nobody could open the new set.
+      roles: { create: { userId: creatorId, roleName: 'editor' } },
+      tournamentCategories: { create: groups.map((g, i) => ({ categoryId: g.id, displayOrder: i })) },
+    },
+  });
+};
 
 export const update = (
   id: number,
@@ -142,7 +163,8 @@ export const assembleQuestionTree = async (id: number): Promise<CategoryTree> =>
       }
     },
     include: {
-      tournamentCategories: true, 
+      // Only this set's distribution row (other sets can use the same category).
+      tournamentCategories: { where: { tournamentId: id } },
       questions: {
         where: {
           tournamentId: id
@@ -215,9 +237,6 @@ const assembleQuestionTreeHelper = async (runningTree: any) => {
 }
 // ── Members ──────────────────────────────────────────────────────────────────
 
-class HttpError extends Error {
-  constructor(message: string, public status: number) { super(message); }
-}
 
 /** Members of a set, one entry per user, with all of their roles. */
 export const getMembers = async (tournamentId: number) => {

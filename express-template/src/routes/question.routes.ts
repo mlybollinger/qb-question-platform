@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { asyncRouter } from '../lib/asyncRouter';
 import * as questionController from '../controllers/question.controller';
 import {
   requireTournamentAccess,
@@ -8,7 +8,7 @@ import {
   tournamentFromQuestionParam,
 } from '../middleware/access.middleware';
 
-const router = Router();
+const router = asyncRouter();
 
 router.get('/', scopeToMemberTournaments, questionController.getAll);
 router.post('/claim', requireTournamentAccess(tournamentFromBody), questionController.createClaim);

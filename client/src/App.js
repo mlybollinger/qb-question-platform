@@ -14,6 +14,7 @@ import 'react-toastify/dist/ReactToastify.css'
 import Home from "./pages/home";
 import SetOverview from "./pages/setOverview";
 import Login from "./pages/login";
+import Signup from "./pages/signup";
 import ProtectedRoute from "./components/ProtectedRoute";
 import SetAccessGuard from "./components/SetAccessGuard";
 
@@ -21,7 +22,7 @@ function NoMatch() {
   return (
     <div style={{ padding: 20 }}>
       <h2>404: Page Not Found</h2>
-      <p>Lorem ipsum dolor sit amet, consectetur adip.</p>
+      <p>There's nothing at this address. <a href="/">Back to your sets</a></p>
     </div>
   );
 }
@@ -56,6 +57,7 @@ function App() {
         <ToastContainer />
         <Routes>
           <Route path="/login" element={<Login />} />
+          <Route path="/signup" element={<Signup />} />
           <Route path="/" element={<ProtectedRoute><Home /></ProtectedRoute>} />
           <Route path="/tournament/:tournamentId/*" element={<ProtectedRoute><SetAccessGuard><TournamentLayout /></SetAccessGuard></ProtectedRoute>} />
           <Route path="*" element={<NoMatch />} />

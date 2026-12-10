@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { loginUser } from '../lib/api';
 import { setToken } from '../lib/auth';
 
@@ -83,6 +83,10 @@ export default function Login() {
             {loading ? 'Signing in…' : 'Sign in'}
           </button>
         </form>
+
+        <p className="m-0 text-sm text-ink-subtle-dark">
+          New here? <Link to="/signup" className="text-primary">Create an account</Link>
+        </p>
       </div>
     </div>
   );

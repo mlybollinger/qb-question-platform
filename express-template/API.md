@@ -12,6 +12,12 @@ A user can only work with **sets** (tournaments) where they hold a role, `writer
 - **New sets:** creating a set makes the creator its `editor`.
 - **User accounts:** you can only change or delete your own account.
 
+## Errors
+
+Errors come back as `{ "error": "message" }` (validation failures on questions as `{ "errors": { "field": "message" } }`).
+Unknown `/api` routes return `404`, malformed JSON `400`, a missing record `404`, a duplicate `409`, and
+anything unexpected `500` with `"Something went wrong"` (details are logged on the server, not sent).
+
 ---
 
 ## Users
@@ -28,17 +34,19 @@ Returns all users. Passwords are never included in any user response.
 **Response** `200` — user object, or `404` if not found.
 
 ### `POST /users`
+Signs up. No token needed.
+
 **Body**
 ```json
 {
   "firstName": "string",
   "lastName": "string",
-  "username": "string",
+  "username": "string (3+ characters: letters, numbers, _ . -)",
   "email": "string (optional)",
-  "password": "string"
+  "password": "string (8+ characters)"
 }
 ```
-**Response** `201` — created user object. Password is hashed before storage.
+**Response** `201` — created user object. Password is hashed before storage. `400` if a field is invalid, `409` if the username or email is taken.
 
 ### `PUT /users/:id`
 Own account only (`403` otherwise).
@@ -66,17 +74,17 @@ Returns the tournament with nested `roles` (each with `user`: `id`, `username`, 
 **Body**
 ```json
 {
-  "name": "string",
+  "name": "string (required)",
   "metadata": "object (optional)",
-  "dueDate": "ISO 8601 date string (optional)",
-  "numberOfPackets": "number (optional)",
-  "questionsPerPacket": "number (optional)",
-  "distribution": "object (optional)"
+  "dueDate": "ISO 8601 date or date-time string, e.g. \"2027-03-01\" (optional)",
+  "numberOfPackets": "integer >= 1 (optional)",
+  "questionsPerPacket": "integer >= 1 (optional)"
 }
 ```
-The `distribution` field is a free-form JSON object intended to store the category breakdown (e.g. `{ "Literature": ["American Literature", "British Literature", ...] }`).
+Other fields are ignored. The creator becomes the set's `editor`, and every top-level category group is attached to
+the set (with no counts) so Set Admin can add subcategories and their per-packet distribution.
 
-**Response** `201` — created tournament object.
+**Response** `201` — created tournament object. `400` if a field is invalid.
 
 ### `PUT /tournaments/:id`
 **Body** — any subset of the `POST` fields.
@@ -173,18 +181,21 @@ Creates a question and its associated tossup or bonus.
 
 Provide either `tossup` or `bonus` depending on `questionType`.
 
+Instead of `tossup`/`bonus`, the editor sends `rawText` (`"…question text…\nANSWER: …"` for a tossup; leadin, then
+three `[10e/m/h] part\nANSWER: …` pairs for a bonus), which the server parses. Both forms are validated the same way.
+
 **Validation rules (enforced on create and update)**
 
-- Tossup `questionText`: the last line must begin with `"For 10 points, "`.
-- All answer fields (tossup `answer`; bonus `part1Answer`, `part2Answer`, `part3Answer`):
-  - The main answer (before any `[`) must contain at least one underlined section: `_Answer_`.
-  - Alternate answers inside `[...]` are separated by semicolons.
-  - Each alternate answer must also contain at least one underlined section.
-  - Prompt instructions must be written in quotes and begin with `"prompt`: e.g. `"prompt on partial description"`.
-  - Reject instructions must be written in quotes and begin with `"reject"`: e.g. `"reject wrong answer"`.
-  - Ordering within brackets must be: accept alternates → prompt instructions → reject instructions.
+- Tossup text: the final paragraph must contain a sentence beginning `"For 10 points, "`.
+- All answer fields (tossup `answer`; each bonus part's `answer`):
+  - The main answer (before any `[`) must contain at least one underlined section: `<u>Answer</u>` (what the editor's
+    Underline button writes) or `_Answer_`.
+  - Clauses inside `[...]` are separated by semicolons and must be ordered: accept alternates → prompts → rejects.
+    A clause is a prompt if it starts with `prompt`, a reject if it starts with `reject` or `do not accept`, otherwise an
+    alternate. Quotes are optional: `"prompt on amines"` and `prompt on amines` both work.
 
-**Example valid answer:** `_amino acids_ [_AAs_; _polypeptides_; "prompt on amines"; "reject proteins"]`
+**Example valid answers:** `<u>amino acids</u> [or <u>AAs</u>; prompt on amines; do not accept proteins]`,
+`_amino acids_ [_AAs_; "prompt on amines"; "reject proteins"]`
 
 **Response** `201` — created question with nested tossup or bonus. `400` with `{ "errors": { "fieldName": "message" } }` on validation failure.
 

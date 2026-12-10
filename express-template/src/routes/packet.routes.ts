@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { asyncRouter } from '../lib/asyncRouter';
 import * as packetController from '../controllers/packet.controller';
 import {
   requireTournamentAccess,
@@ -9,7 +9,7 @@ import {
   tournamentFromPacketParam,
 } from '../middleware/access.middleware';
 
-const router = Router();
+const router = asyncRouter();
 
 router.get('/', scopeToMemberTournaments, packetController.getAll);
 router.post('/', requireTournamentAccess(tournamentFromBody), packetController.create);

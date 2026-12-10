@@ -5,6 +5,7 @@ import { toast } from "react-toastify";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { MembersCard } from "../components/MembersCard";
 import {
   getAvailableCategories,
   getTournament,
@@ -195,6 +196,8 @@ export default function SetAdmin() {
       <div>
         <Button onClick={save} disabled={isSaving}>{isSaving ? "Saving..." : "Save"}</Button>
       </div>
+
+      <MembersCard tournamentId={tournamentId} />
     </div>
   );
 }

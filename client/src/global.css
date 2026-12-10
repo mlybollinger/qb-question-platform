@@ -13,12 +13,21 @@
   --light-line-color: #E8E8E8;
   --light-font-color: #A7A7A7;
   --light-background: #F8F8F8;
-  --page-background: #EFEFF3; /* behind cards, so white cards stand out */
+  --page-background: #FFFFFF;
   --red: #CC0000;
   --red-light: #FEE2E2;
   --red-light-border: #F9CCCC; 
   --red-dark: #9A0A0A;
   --annotation-color: #FA1EE4;
+  --claim-background: #FDE8F4; /* claimed-but-unwritten answer chips */
+  --claim-background-hover: #FAD3EA;
+  --claim-ink: #A3195B;
+  /* Question progress, claimed → proofread: one hue from quiet to strong, on a pale track */
+  --progress-claimed: #CDBEF8;
+  --progress-written: #987CE7;
+  --progress-edited: #521AF1;
+  --progress-proofread: #250B6C;
+  --progress-track: #EEE9FC;
   --light-yellow: #FFFBDB;
   --light-red: #FFE8DB;
   --light-blue: #DBF8FF;

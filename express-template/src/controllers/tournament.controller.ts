@@ -2,7 +2,8 @@ import { Request, Response } from 'express';
 import * as tournamentService from '../services/tournament.service';
 import * as packetService from '../services/packet.service';
 import { AuthRequest } from '../middleware/auth.middleware';
-import { TournamentRole } from '@prisma/client';
+import { Prisma, TournamentRole } from '@prisma/client';
+import { z } from 'zod';
 
 export const getAll = async (req: AuthRequest, res: Response) => {
   const tournaments = await tournamentService.getAllForUser(Number(req.userId));
@@ -15,9 +16,27 @@ export const getById = async (req: Request, res: Response) => {
   res.json(tournament);
 };
 
+// Only these fields can be set when creating a set. A date-only dueDate ("2027-03-01") is accepted.
+const createTournamentSchema = z.object({
+  name: z.string().trim().min(1, 'name is required'),
+  dueDate: z.coerce.date().optional(),
+  numberOfPackets: z.number().int().min(1).optional(),
+  questionsPerPacket: z.number().int().min(1).optional(),
+  metadata: z.record(z.unknown()).optional(),
+});
+
 export const create = async (req: AuthRequest, res: Response) => {
+  const parsed = createTournamentSchema.safeParse(req.body ?? {});
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    return res.status(400).json({ error: `${issue.path.join('.') || 'body'}: ${issue.message}` });
+  }
   try {
-    const tournament = await tournamentService.create(req.body, Number(req.userId));
+    const { metadata, ...fields } = parsed.data;
+    const tournament = await tournamentService.create(
+      { ...fields, metadata: metadata as Prisma.InputJsonValue | undefined },
+      Number(req.userId)
+    );
     res.status(201).json(tournament);
   } catch (err: any) {
     res.status(400).json({ error: err.message });
@@ -26,8 +45,8 @@ export const create = async (req: AuthRequest, res: Response) => {
 
 export const getQuestionCounts = async (req: Request, res: Response) => {
   try {
-    const counts = await tournamentService.getQuestionCounts(parseInt(req.params.id));
-    res.status(201).json(counts);
+    const progress = await tournamentService.getQuestionCounts(parseInt(req.params.id));
+    res.json(progress);
   } catch (err: any) {
     res.status(400).json({ error: err.message });
   }

@@ -1,23 +1,35 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { getTournament } from "../lib/api";
+import { setLastSetId } from "../lib/auth";
+import { TournamentContext } from "../context/tournamentContext";
 
 /**
  * Renders the set's pages only if the user has a role on the set. The API enforces
  * this too; the guard just shows a clear message instead of half-broken pages.
+ * The loaded set is shared with the pages through TournamentContext.
  */
 export default function SetAccessGuard({ children }) {
   const { tournamentId } = useParams();
   const [state, setState] = useState({ status: "loading" });
 
+  const load = useCallback(async (isCancelled = () => false) => {
+    try {
+      const tournament = await getTournament(tournamentId);
+      if (isCancelled()) return;
+      setLastSetId(tournament.id);
+      setState({ status: "ok", tournament });
+    } catch (err) {
+      if (!isCancelled()) setState({ status: "denied", code: err.status });
+    }
+  }, [tournamentId]);
+
   useEffect(() => {
     let cancelled = false;
     setState({ status: "loading" });
-    getTournament(tournamentId)
-      .then(() => !cancelled && setState({ status: "ok" }))
-      .catch((err) => !cancelled && setState({ status: "denied", code: err.status }));
+    load(() => cancelled);
     return () => { cancelled = true; };
-  }, [tournamentId]);
+  }, [load]);
 
   if (state.status === "loading") return null;
   if (state.status === "denied") {
@@ -35,5 +47,9 @@ export default function SetAccessGuard({ children }) {
       </div>
     );
   }
-  return children;
+  return (
+    <TournamentContext.Provider value={{ tournament: state.tournament, reload: () => load() }}>
+      {children}
+    </TournamentContext.Provider>
+  );
 }

@@ -1,8 +1,8 @@
-import { Router } from 'express';
+import { asyncRouter } from '../lib/asyncRouter';
 import * as tournamentController from '../controllers/tournament.controller';
 import { requireTournamentAccess, tournamentFromParam } from '../middleware/access.middleware';
 
-const router = Router();
+const router = asyncRouter();
 
 // Lists only the user's sets; creating a set makes the creator an editor of it.
 router.get('/', tournamentController.getAll);

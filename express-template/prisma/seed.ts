@@ -6,6 +6,15 @@ import { parseTossup, parseBonus } from '../src/lib/questionParser';
 
 const prisma = new PrismaClient();
 
+// seed.txt answers have no formatting; underline the main answer (the text before any
+// [bracket]) so seeded questions pass answerline validation when edited and saved.
+const underlineMain = (answer: string) => {
+  const i = answer.indexOf('[');
+  const main = (i === -1 ? answer : answer.slice(0, i)).trim();
+  const rest = i === -1 ? '' : ' ' + answer.slice(i);
+  return /<u>|_[^_]+_/.test(main) ? answer : `<u>${main}</u>${rest}`;
+};
+
 // Categories assigned in seed.txt order (tossups first, then bonuses)
 const tossupCategories = [
   'American History',    // Harvey Milk
@@ -199,7 +208,7 @@ async function main() {
         categoryId: cats[t.category],
         questionType: 'tossup',
         tournamentId: tournament.id,
-        tossup: { create: { questionText: t.questionText, answer: t.answer } },
+        tossup: { create: { questionText: t.questionText, answer: underlineMain(t.answer) } },
       },
     });
     await prisma.packetQuestion.create({
@@ -227,7 +236,7 @@ async function main() {
               create: b.parts.map(p => ({
                 partNumber: p.partNumber,
                 text: p.text,
-                answer: p.answer,
+                answer: underlineMain(p.answer),
               })),
             },
           },

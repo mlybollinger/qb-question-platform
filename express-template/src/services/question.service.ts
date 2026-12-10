@@ -95,10 +95,10 @@ export const create = async (data: {
     } else {
       throw new Error(rest.questionType ? 'questionType must be "tossup" or "bonus"' : 'questionType is required when rawText is provided');
     }
-  } else {
-    const errors = runValidation({ tossup, bonus });
-    if (Object.keys(errors).length > 0) throw new ValidationError(errors);
   }
+  // Text from the editor (rawText) is checked against the same rules as structured fields.
+  const errors = runValidation({ tossup, bonus });
+  if (Object.keys(errors).length > 0) throw new ValidationError(errors);
 
   return prisma.question.create({
     data: {
@@ -145,10 +145,10 @@ export const update = async (
     } else {
       throw new Error(questionType ? 'questionType must be "tossup" or "bonus"' : 'questionType is required when rawText is provided');
     }
-  } else {
-    const errors = runValidation({ tossup, bonus });
-    if (Object.keys(errors).length > 0) throw new ValidationError(errors);
   }
+  // Text from the editor (rawText) is checked against the same rules as structured fields.
+  const errors = runValidation({ tossup, bonus });
+  if (Object.keys(errors).length > 0) throw new ValidationError(errors);
 
   // A claimed question has no tossup/bonus row yet, so writing it for the first
   // time must create that row (upsert) and move it out of the "claimed" status.

@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { asyncRouter } from '../lib/asyncRouter';
 import * as userController from '../controllers/user.controller';
 import { Response, NextFunction } from 'express';
 import { requireAuth, AuthRequest } from '../middleware/auth.middleware';
@@ -7,7 +7,7 @@ import { requireAuth, AuthRequest } from '../middleware/auth.middleware';
 const requireSelf = (req: AuthRequest, res: Response, next: NextFunction) =>
   Number(req.params.id) === Number(req.userId) ? next() : res.status(403).json({ error: 'You can only change your own account' });
 
-const router = Router();
+const router = asyncRouter();
 
 router.post('/', userController.create);
 router.get('/', requireAuth, userController.getAll);

@@ -18,11 +18,16 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (res) => res.data,
   (err) => {
-    if (err.response?.status === 401) {
+    // An expired or invalid session sends you to the login page. A failed login attempt
+    // is also a 401, but that one should just show its error on the form.
+    if (err.response?.status === 401 && !err.config?.url?.startsWith('/auth/')) {
       clearToken();
       window.location.href = '/login';
     }
-    const message = err.response?.data?.error ?? err.message;
+    // Validation failures come back as { errors: { field: message } }.
+    const fieldErrors = err.response?.data?.errors;
+    const message = err.response?.data?.error
+      ?? (fieldErrors ? Object.values(fieldErrors).join(' ') : err.message);
     // Keep the status and response so callers can tell e.g. 403 from 404.
     return Promise.reject(Object.assign(new Error(message), { status: err.response?.status, response: err.response }));
   }
@@ -38,6 +43,7 @@ export const updateTournamentDistribution = (id, entries) => api.put(`/tournamen
 export const getAvailableCategories = (id) => api.get(`/tournaments/${id}/availableCategories`);
 export const removeTournamentCategory = (id, categoryId) => api.delete(`/tournaments/${id}/categories/${categoryId}`);
 export const getTournaments = () => api.get(`/tournaments/`)
+export const createTournament = (data) => api.post('/tournaments', data);
 // Questions
 export const getQuestion = (id) => api.get(`/questions/${id}`);
 export const updateQuestion = (id, data) => api.put(`/questions/${id}`, data);
@@ -53,6 +59,7 @@ export const moveQuestion = (data) => api.post('/packets/move', data);
 
 // Auth
 export const loginUser = (username, password) => api.post('/auth/login', { username, password });
+export const createUser = (data) => api.post('/users', data);
 
 // Set members (writer / editor roles)
 export const getMembers = (tournamentId) => api.get(`/tournaments/${tournamentId}/members`);

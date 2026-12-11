@@ -172,6 +172,7 @@ export const assembleQuestionTree = async (id: number): Promise<CategoryTree> =>
         include: {
           tossup: true,
           claim: true,
+          _count: { select: { comments: true } },
           author: {
             select: {
               id: true,

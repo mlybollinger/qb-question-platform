@@ -237,7 +237,10 @@ function ResultCard({ question, tournamentId, onStatus }) {
   return (
     <article className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-4 text-sm text-ink-subtle-dark">
-        <span>{category.name}</span>
+        <span>
+          {category.name}
+          {question._count?.comments > 0 && ` • ${question._count.comments} ${question._count.comments === 1 ? "comment" : "comments"}`}
+        </span>
         <span className="tabular-nums">Characters: {countCharacters(text)}</span>
       </div>
       <Card className="gap-0 py-0">

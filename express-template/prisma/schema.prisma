@@ -33,6 +33,7 @@ model User {
   passwordHash  String           @map("password_hash")
   questions     Question[]
   tournamentRoles TournamentRoleAssignment[]
+  comments      Comment[]
 
   @@map("user")
 }
@@ -85,6 +86,7 @@ model Question {
   bonus        Bonus?
   packetQuestions PacketQuestion[]
   claim        Claim?
+  comments     Comment[]
   // Maintained by database triggers (see the question_search migration).
   searchVector Unsupported("tsvector")? @map("search_vector")
 
@@ -177,4 +179,17 @@ model Claim {
   question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
 
   @@map("claim")
+}
+
+model Comment {
+  id          Int      @id @default(autoincrement())
+  questionId  Int      @map("question_id")
+  authorId    Int      @map("author_id")
+  body        String
+  createdDate DateTime @default(now()) @map("created_date")
+  question    Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  author      User     @relation(fields: [authorId], references: [id])
+
+  @@index([questionId])
+  @@map("comment")
 }

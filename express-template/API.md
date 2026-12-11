@@ -223,6 +223,21 @@ Validation rules apply to any answer fields included in the request.
 
 ---
 
+## Comments
+
+A flat thread on each question, open to every member of its set. Questions returned by the question, search
+and category-tree endpoints carry the number as `_count.comments`.
+
+### `GET /questions/:id/comments`
+**Response** `200` — oldest first: `[{ "id", "questionId", "authorId", "body", "createdDate", "author": { "id", "username", "firstName", "lastName" } }]`
+
+### `POST /questions/:id/comments`
+**Body** `{ "body": "string, up to 5000 characters" }`
+
+**Response** `201` — the comment. It does not change the question's `updatedDate`.
+
+---
+
 ## Search
 
 ### `GET /tournaments/:id/search`

@@ -10,6 +10,7 @@ import { getCurrentUser } from '../lib/auth';
 import { useIsEditor } from '../context/tournamentContext';
 import { useUnsavedWarning } from '../lib/unsaved';
 import { SaveConflict } from '../components/SaveConflict';
+import { CommentThread } from '../components/CommentThread';
 import { getQuestion, getTournamentCategories, updateQuestion, deleteQuestion } from '../lib/api';
  
 export default function QuestionEditor() {
@@ -29,6 +30,7 @@ export default function QuestionEditor() {
   const [revision, setRevision] = useState(0);
   const [overwriting, setOverwriting] = useState(false);
   const savedStatus = saved.status;
+  const [commentDraft, setCommentDraft] = useState('');
   const navigate = useNavigate()
   const isEditor = useIsEditor();
   const isOwn = authorId !== null && authorId === getCurrentUser()?.id;
@@ -56,6 +58,7 @@ export default function QuestionEditor() {
 
   useEffect(() => {
     setLoading(true);
+    setCommentDraft('');
     getQuestion(questionId)
       .then(show)
       .catch((err) => {
@@ -72,7 +75,7 @@ export default function QuestionEditor() {
   const isDirty = canEdit && !loading && (
     text !== saved.text || status !== saved.status || selectedCategory?.id !== saved.categoryId
   );
-  const release = useUnsavedWarning(isDirty);
+  const release = useUnsavedWarning(isDirty || commentDraft.trim() !== '');
 
   const handleSave = async (rawText, categoryId, version = saved.updatedDate) => {
     const cleanedText = rawText
@@ -165,6 +168,7 @@ export default function QuestionEditor() {
         <EditorHeader />
         <MdxEditor />
         <EditorFooter />
+        <CommentThread questionId={questionId} draft={commentDraft} setDraft={setCommentDraft} />
       </div>
     </QuestionContext.Provider>
   );

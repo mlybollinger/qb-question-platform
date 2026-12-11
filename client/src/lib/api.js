@@ -52,6 +52,9 @@ export const deleteQuestion = (id) => api.delete(`/questions/${id}`);
 export const claimQuestion = (data) => api.post('/questions/claim', data);
 export const createQuestion = (data) => api.post('/questions/', data);
 
+export const getComments = (questionId) => api.get(`/questions/${questionId}/comments`);
+export const addComment = (questionId, body) => api.post(`/questions/${questionId}/comments`, { body });
+
 // Search within a set
 export const searchQuestions = (tournamentId, params) => api.get(`/tournaments/${tournamentId}/search`, { params });
 

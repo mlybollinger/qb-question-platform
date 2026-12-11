@@ -1,4 +1,4 @@
-import { ChevronRight, Plus } from "lucide-react"
+import { ChevronRight, MessageSquare, Plus } from "lucide-react"
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { Button } from "@/components/ui/button"
@@ -81,6 +81,7 @@ function getAnswer(question) {
   const chips = (list) => list.map((question) => (
     <Button key={question.id} variant={chipVariant(question)} className={cn("answer cursor-pointer", chipClass(question))} onClick={() => navigate(`/tournament/${tournamentId}/editor/${question.id}`)}>
       {getAnswer(question)}
+      <CommentCount count={question._count?.comments} />
     </Button>
   ));
 
@@ -118,6 +119,16 @@ function getAnswer(question) {
       </div>
     )}
   </Card>
+}
+
+function CommentCount({ count }) {
+  if (!count) return null;
+  return (
+    <span className="ml-1 inline-flex items-center gap-0.5 text-xs" aria-label={`${count} ${count === 1 ? "comment" : "comments"}`}>
+      <MessageSquare aria-hidden="true" className="size-3" />
+      {count}
+    </span>
+  );
 }
 
 // Bar segments use the same colors as the answer chips (see AnswerLegend).

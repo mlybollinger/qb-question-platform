@@ -17,6 +17,7 @@ const questionInclude = {
   author: { select: { id: true, username: true } },
   category: true,
   claim: true,
+  _count: { select: { comments: true } },
 } as const;
 
 function runValidation(body: { tossup?: any; bonus?: any }): ValidationErrors {

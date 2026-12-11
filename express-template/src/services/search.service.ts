@@ -65,6 +65,7 @@ export const search = async (params: SearchParams) => {
       bonus: { include: { parts: { orderBy: { partNumber: 'asc' } } } },
       author: { select: { id: true, username: true } },
       category: true,
+      _count: { select: { comments: true } },
     },
   });
   const byId = new Map(questions.map((question) => [question.id, question]));

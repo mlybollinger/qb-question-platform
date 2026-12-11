@@ -49,8 +49,8 @@ Done 2026-12-10: enforced on the server (`npm test`), and writers no longer see 
 
 ## 5. Comments
 
-- [ ] Flat comment thread on each question.
-- [ ] Comment count on each question in the lists.
+- [x] Flat comment thread on each question.
+- [x] Comment count on each question in the lists.
 
 ## 6. Import
 

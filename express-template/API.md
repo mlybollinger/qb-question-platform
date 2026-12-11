@@ -6,7 +6,10 @@ Base URL: `http://localhost:3001/api`
 
 Every endpoint except `POST /auth/login` and `POST /users` needs a `Bearer` token.
 
-A user can only work with **sets** (tournaments) where they hold a role, `writer` or `editor`. The two roles don't grant different permissions yet.
+A user can only work with **sets** (tournaments) where they hold a role, `writer` or `editor`.
+- **Any member** can read the whole set, claim and write questions.
+- **Writers** can edit their own questions until they are `edited`, and delete only their own unwritten claims.
+- **Editors only:** editing others' questions or `edited`/`proofread` ones, changing a question's status, moving it to another set, deleting others' questions, set settings and distribution, members, packetizing and packet changes. Writers get `403`.
 - **Set endpoints:** anything that names a set, whether by tournament id, a question, a packet, or a `tournamentId` in the body, returns `403` (`"You don't have access to this set"`) for non-members. A set that doesn't exist also returns `403`.
 - **List endpoints** (`GET /tournaments`, `GET /questions`, `GET /packets`) only return the user's own sets. Passing `?tournamentId=` for a set you're not on returns `403`.
 - **New sets:** creating a set makes the creator its `editor`.
@@ -127,7 +130,7 @@ Gives a user a role on the set. Adding a role they already have changes nothing.
 ### `DELETE /tournaments/:id/members/:userId`
 Removes all of the user's roles on the set, or one role with `?role=writer`.
 
-**Response** `200` with the updated member list. `404` if they don't have that role. `400` if it would leave the set with no members.
+**Response** `200` with the updated member list. `404` if they don't have that role. `400` if it would leave the set with no editor.
 
 ---
 

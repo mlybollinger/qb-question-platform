@@ -265,15 +265,15 @@ export const addMember = async (tournamentId: number, username: string, role: To
   return getMembers(tournamentId);
 };
 
-/** Removes one role, or every role when none is given. A set always keeps at least one member. */
+/** Removes one role, or every role when none is given. A set always keeps at least one editor. */
 export const removeMember = async (tournamentId: number, userId: number, role?: TournamentRole) =>
   prisma.$transaction(async (tx) => {
     const { count } = await tx.tournamentRoleAssignment.deleteMany({
       where: { tournamentId, userId, ...(role ? { roleName: role } : {}) },
     });
     if (count === 0) throw new HttpError('That user has no such role on this set', 404);
-    if ((await tx.tournamentRoleAssignment.count({ where: { tournamentId } })) === 0) {
-      throw new HttpError("Can't remove the last member of a set", 400);
+    if ((await tx.tournamentRoleAssignment.count({ where: { tournamentId, roleName: 'editor' } })) === 0) {
+      throw new HttpError("Can't remove the last editor of a set", 400);
     }
     return null;
   }).then(() => getMembers(tournamentId));

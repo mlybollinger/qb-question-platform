@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { addMember, getMembers, removeMember } from "../lib/api";
+import { useTournament } from "../context/tournamentContext";
 import { getCurrentUser } from "../lib/auth";
 
 const ROLES = ["writer", "editor"];
@@ -14,6 +15,7 @@ const ROLES = ["writer", "editor"];
 export function MembersCard({ tournamentId }) {
   const navigate = useNavigate();
   const me = getCurrentUser();
+  const { reload } = useTournament();
   const [members, setMembers] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [username, setUsername] = useState("");
@@ -55,6 +57,8 @@ export function MembersCard({ tournamentId }) {
         return;
       }
       setMembers(updated);
+      // Dropping your own editor role changes what this page may show.
+      if (isMe) reload();
     } catch (err) {
       toast.error(err.message);
     }

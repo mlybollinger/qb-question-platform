@@ -6,7 +6,7 @@ import { DeleteModal } from './modal/DeleteModal';
 import { countCharacters } from '../lib/format';
 
 export function EditorHeader() {
-  const { value, hasExistingQuestion, onDelete } = useQuestion();
+  const { value, hasExistingQuestion, canDelete, onDelete } = useQuestion();
   const charCount = countCharacters(value);
 
   const copyText = async () => {
@@ -25,7 +25,7 @@ export function EditorHeader() {
           <Copy />
           Copy question
         </Button>
-        {hasExistingQuestion && (
+        {hasExistingQuestion && canDelete && (
           <DeleteModal
             title="Delete question"
             description="Are you sure you want to delete this question? This action cannot be undone."

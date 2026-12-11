@@ -16,7 +16,7 @@ Tests: `npm test` in `express-template` (needs `npm run db:up`; uses its own `qb
 
 ## 2. Permissions
 
-Enforce on the server, then hide what a user can't do in the client.
+Done 2026-12-10: enforced on the server (`npm test`), and writers no longer see controls they can't use.
 
 
 | Action | Writer | Editor |
@@ -32,6 +32,8 @@ Enforce on the server, then hide what a user can't do in the client.
 - An editor moving a question back to `written` lets its author edit it again.
 - Submitting a claim or a new question still makes it `written`.
 - Packet changes (create, move, delete) count as packetizing.
+- Only editors move a question to another set.
+- A set always keeps at least one editor.
 
 ## 3. Not losing work
 

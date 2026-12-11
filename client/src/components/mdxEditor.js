@@ -34,12 +34,13 @@ const PronunciationGuideDescriptor = {
 };
 
 export function MdxEditor() {
-  const { value, setValue } = useQuestion();
+  const { value, setValue, canEdit = true } = useQuestion();
   const editorRef = useRef(null);
 
   const plugins = useMemo(
     () => [
-      toolbarPlugin({
+      // No toolbar when read-only: its buttons could still change the text.
+      canEdit && toolbarPlugin({
         toolbarContents: () => (
           <>
             <UndoRedo />
@@ -67,13 +68,16 @@ export function MdxEditor() {
       }),
       jsxPlugin({ jsxComponentDescriptors: [PronunciationGuideDescriptor] }),
       markdownShortcutPlugin(),
-    ],
-    []
+    ].filter(Boolean),
+    [canEdit]
   );
 
   return (
     <div className="flex flex-col max-w-[800px]">
       <MDXEditor
+        // Plugins are read once, so remount if editing rights change.
+        key={canEdit ? 'edit' : 'view'}
+        readOnly={!canEdit}
         ref={editorRef}
         markdown={value}
         onChange={setValue}

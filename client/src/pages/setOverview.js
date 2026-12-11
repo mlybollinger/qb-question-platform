@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getTournamentCategoryTree } from "../lib/api";
 import { formatDueDate } from "../lib/format";
 import { useTournament } from "../context/tournamentContext";
+import { useIsEditor } from "../context/tournamentContext";
 import { ProgressBar, STATUSES, TRACK, done, emptyCounts } from "../components/ProgressBar";
 
 /** Counts a list of questions by status, split into tossups and bonuses. */
@@ -59,6 +60,7 @@ function StatTile({ label, value, detail }) {
 }
 
 export default function SetOverview() {
+  const isEditor = useIsEditor();
   const { tournamentId } = useParams();
   const { tournament } = useTournament();
   const [tree, setTree] = useState(null);
@@ -137,7 +139,9 @@ export default function SetOverview() {
       {notSetUp && (
         <div className="rounded-lg bg-status-yellow p-4">
           {numPackets === 0 ? "This set has no packet count yet" : "This set has no distribution yet"}, so there's nothing to measure progress against.{" "}
-          <Link to={`${t}/set-admin`} className="text-primary">Set it up in Set Admin</Link>.
+          {isEditor
+            ? <><Link to={`${t}/set-admin`} className="text-primary">Set it up in Set Admin</Link>.</>
+            : "An editor can set it up."}
         </div>
       )}
 

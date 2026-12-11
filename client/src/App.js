@@ -17,6 +17,7 @@ import Login from "./pages/login";
 import Signup from "./pages/signup";
 import ProtectedRoute from "./components/ProtectedRoute";
 import SetAccessGuard from "./components/SetAccessGuard";
+import EditorOnly from "./components/EditorOnly";
 
 function NoMatch() {
   return (
@@ -36,7 +37,7 @@ function TournamentLayout() {
           <Route path="editor" element={<QuestionWriter />} />
           <Route path="editor/:questionId" element={<QuestionEditor />} />
           <Route path="all-questions" element={<AllQuestions />} />
-          <Route path="set-admin" element={<SetAdmin />} />
+          <Route path="set-admin" element={<EditorOnly><SetAdmin /></EditorOnly>} />
           <Route path="packetizing" element={<Packetizing />} />
           <Route path="set-overview" element={<SetOverview />} />
           <Route path="*" element={<NoMatch />} />

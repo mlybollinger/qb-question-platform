@@ -1,8 +1,8 @@
 import prisma from './prisma';
 
 /**
- * Set (tournament) access. A user can see and change a set only if they hold at least
- * one role on it (writer or editor). Roles aren't distinguished from each other yet.
+ * Set (tournament) access. Any role (writer or editor) lets a user read the set, claim
+ * and write. Managing the set takes the editor role; see lib/permissions for questions.
  */
 
 export const memberTournamentIds = async (userId: number): Promise<number[]> => {
@@ -16,6 +16,9 @@ export const memberTournamentIds = async (userId: number): Promise<number[]> => 
 
 export const isMember = async (userId: number, tournamentId: number): Promise<boolean> =>
   (await prisma.tournamentRoleAssignment.count({ where: { userId, tournamentId } })) > 0;
+
+export const isEditor = async (userId: number, tournamentId: number): Promise<boolean> =>
+  (await prisma.tournamentRoleAssignment.count({ where: { userId, tournamentId, roleName: 'editor' } })) > 0;
 
 export const questionTournamentId = async (questionId: number): Promise<number | null> =>
   (await prisma.question.findUnique({ where: { id: questionId }, select: { tournamentId: true } }))?.tournamentId ?? null;

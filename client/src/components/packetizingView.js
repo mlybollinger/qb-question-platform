@@ -6,6 +6,7 @@ import { ChevronDown, Shuffle, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { getPackets, getTournament, moveQuestion, packetizeTournament } from "../lib/api";
+import { useIsEditor } from "../context/tournamentContext";
 
 const TYPES = [
   { key: "tossup", label: "Tossups", short: "TU" },
@@ -82,6 +83,7 @@ const applyMove = (packets, questionId, targetPacketId, targetNumber) => {
 export default function Packetizing() {
   const { tournamentId } = useParams();
   const navigate = useNavigate();
+  const isEditor = useIsEditor();
   const [tournament, setTournament] = useState(null);
   const [packets, setPackets] = useState([]);
   const [shortfalls, setShortfalls] = useState(null);
@@ -181,15 +183,17 @@ export default function Packetizing() {
             {numPackets} packets &bull; {expected.tossup} tossups / {expected.bonus} bonuses per packet &bull; {filled} of {totalSlots} slots filled
           </span>
         </div>
-        <Button onClick={runPacketize} disabled={isPacketizing || numPackets <= 0}>
-          <Shuffle className="size-4" />
-          {isPacketizing ? "Packetizing..." : filled > 0 ? "Re-packetize set" : "Packetize set"}
-        </Button>
+        {isEditor && (
+          <Button onClick={runPacketize} disabled={isPacketizing || numPackets <= 0}>
+            <Shuffle className="size-4" />
+            {isPacketizing ? "Packetizing..." : filled > 0 ? "Re-packetize set" : "Packetize set"}
+          </Button>
+        )}
       </div>
 
       {numPackets <= 0 && (
         <p className="m-0 text-sm text-danger bg-danger-bg border border-solid border-danger-border rounded-md px-3 py-2 w-fit">
-          Set the number of packets in Set Admin before packetizing.
+          {isEditor ? "Set the number of packets in Set Admin before packetizing." : "An editor needs to set the number of packets."}
         </p>
       )}
 
@@ -199,7 +203,7 @@ export default function Packetizing() {
 
       {visiblePackets.length === 0 ? (
         <div className="flex items-center justify-center p-12 rounded-lg border border-dashed border-stroke-light text-ink-subtle">
-          No packets yet. Packetize the set to fill them.
+          {isEditor ? "No packets yet. Packetize the set to fill them." : "No packets yet."}
         </div>
       ) : (
         <DndContext
@@ -240,6 +244,7 @@ export default function Packetizing() {
                           <Slot type={key} packetId={packet.id} number={number} activeType={activeDrag?.type}>
                             {grid[key][packet.id]?.[number] && (
                               <QuestionCell
+                                canMove={isEditor}
                                 type={key}
                                 packetId={packet.id}
                                 number={number}
@@ -283,30 +288,31 @@ function Slot({ type, packetId, number, activeType, children }) {
   );
 }
 
-function QuestionCell({ type, packetId, number, question, onOpen }) {
+function QuestionCell({ type, packetId, number, question, onOpen, canMove }) {
   const { setNodeRef, listeners, attributes, isDragging } = useDraggable({
     id: `question:${question.id}`,
     data: { type, packetId, number, questionId: question.id, question },
+    disabled: !canMove,
   });
   return (
     <CellCard
       ref={setNodeRef}
       question={question}
       onClick={() => onOpen(question.id)}
-      className={cn("cursor-grab", isDragging && "opacity-40")}
-      {...listeners}
-      {...attributes}
+      canMove={canMove}
+      className={cn(canMove ? "cursor-grab" : "cursor-pointer", isDragging && "opacity-40")}
+      {...(canMove ? { ...listeners, ...attributes } : {})}
     />
   );
 }
 
-const CellCard = forwardRef(function CellCard({ question, className, ...props }, ref) {
+const CellCard = forwardRef(function CellCard({ question, className, canMove, ...props }, ref) {
   const answer = answerFor(question);
   return (
     <button
       ref={ref}
       type="button"
-      title={`${answer}\n${question.category?.name ?? ""} · ${question.status}\nDrag to move, click to edit`}
+      title={`${answer}\n${question.category?.name ?? ""} · ${question.status}\n${canMove ? "Drag to move, click to edit" : "Click to open"}`}
       className={cn(
         "flex flex-col items-start justify-between gap-1 w-48 h-14 px-3 py-2 box-border m-0",
         "border-0 rounded-none text-left hover:brightness-95 touch-none",

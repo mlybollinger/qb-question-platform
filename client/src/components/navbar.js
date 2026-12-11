@@ -4,13 +4,14 @@ import { FaBell } from "react-icons/fa";
 import { useTheme } from "../lib/theme";
 import { getTournaments } from "../lib/api";
 import { getCurrentUser, logout } from "../lib/auth";
-import { useTournament } from "../context/tournamentContext";
+import { useIsEditor, useTournament } from "../context/tournamentContext";
 
 export default function Navbar() {
   const { tournamentId } = useParams();
   const t = `/tournament/${tournamentId}`;
   const [theme, setTheme] = useTheme();
   const { tournament } = useTournament();
+  const isEditor = useIsEditor();
   const [sets, setSets] = useState([]);
   const navigate = useNavigate();
   const location = useLocation();
@@ -82,9 +83,11 @@ export default function Navbar() {
           <Link to={`${t}/packetizing`} className="text-primary underline-offset-[0.25em] py-2 pr-4 pl-2">
             Packetizing
           </Link>
-          <Link to={`${t}/set-admin`} className="text-primary underline-offset-[0.25em] py-2 pr-4 pl-2">
-            Set Admin
-          </Link>
+          {isEditor && (
+            <Link to={`${t}/set-admin`} className="text-primary underline-offset-[0.25em] py-2 pr-4 pl-2">
+              Set Admin
+            </Link>
+          )}
         </ul>
       </ul>
       <div className="mt-auto flex items-center justify-between gap-2 px-5 py-3 text-sm border-0 border-t border-solid border-stroke-light">

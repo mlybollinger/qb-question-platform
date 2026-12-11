@@ -1,6 +1,8 @@
 import { Response, NextFunction } from 'express';
 import { AuthRequest } from './auth.middleware';
-import { isMember, memberTournamentIds, packetTournamentId, questionTournamentId } from '../lib/access';
+import prisma from '../lib/prisma';
+import { isEditor, isMember, memberTournamentIds, packetTournamentId, questionTournamentId } from '../lib/access';
+import { canDelete, canEdit } from '../lib/permissions';
 
 /**
  * A resolver finds which set a request touches.
@@ -33,12 +35,8 @@ export const tournamentFromBodyPacket: Resolver = (req) => {
   return id === undefined || Number.isNaN(id) ? NaN : packetTournamentId(id);
 };
 
-/**
- * Lets the request through only if the user is a member of every set the resolvers find.
- * At least one resolver must find a set.
- */
-export const requireTournamentAccess =
-  (...resolvers: Resolver[]) =>
+const requireRole =
+  (role: 'member' | 'editor', resolvers: Resolver[]) =>
   async (req: AuthRequest, res: Response, next: NextFunction) => {
     try {
       const userId = Number(req.userId);
@@ -55,12 +53,81 @@ export const requireTournamentAccess =
         if (!(await isMember(userId, id))) {
           return res.status(403).json({ error: "You don't have access to this set" });
         }
+        if (role === 'editor' && !(await isEditor(userId, id))) {
+          return res.status(403).json({ error: 'Only an editor of the set can do that' });
+        }
       }
       next();
     } catch (err) {
       next(err);
     }
   };
+
+/** Lets the request through only if the user is a member of every set the resolvers find (at least one). */
+export const requireTournamentAccess = (...resolvers: Resolver[]) => requireRole('member', resolvers);
+
+/** As requireTournamentAccess, but the user must be an editor of those sets. */
+export const requireTournamentEditor = (...resolvers: Resolver[]) => requireRole('editor', resolvers);
+
+const loadQuestion = async (req: AuthRequest) => {
+  const question = await prisma.question.findUniqueOrThrow({
+    where: { id: Number(req.params.id) },
+    select: { authorId: true, status: true, tournamentId: true },
+  });
+  const userId = Number(req.userId);
+  return { question, userId, editor: await isEditor(userId, question.tournamentId) };
+};
+
+// These two run after requireTournamentAccess, which has checked the id and membership.
+
+export const requireQuestionEdit = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    const { question, userId, editor } = await loadQuestion(req);
+    if (!canEdit(question, userId, editor)) {
+      return res.status(403).json({ error: 'Only an editor can change this question' });
+    }
+    if (!editor) {
+      const { status, tournamentId, rawText, tossup, bonus } = req.body ?? {};
+      // Writing a claim turns it into a written question; that isn't a writer changing status.
+      const writesClaim = question.status === 'claimed' && status === 'written' && Boolean(rawText || tossup || bonus);
+      if (status !== undefined && status !== question.status && !writesClaim) {
+        return res.status(403).json({ error: "Only an editor can change a question's status" });
+      }
+      if (tournamentId !== undefined && tournamentId !== question.tournamentId) {
+        return res.status(403).json({ error: 'Only an editor can move a question to another set' });
+      }
+    }
+    next();
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const requireQuestionDelete = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    const { question, userId, editor } = await loadQuestion(req);
+    if (!canDelete(question, userId, editor)) {
+      return res.status(403).json({ error: 'Writers can only delete their own unwritten claims' });
+    }
+    next();
+  } catch (err) {
+    next(err);
+  }
+};
+
+/** A new question starts as written; only an editor can create it further along. */
+export const requireEditorToSetStatus = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    const status = req.body?.status;
+    if (status !== undefined && status !== 'written' &&
+        !(await isEditor(Number(req.userId), Number(req.body.tournamentId)))) {
+      return res.status(403).json({ error: "Only an editor can change a question's status" });
+    }
+    next();
+  } catch (err) {
+    next(err);
+  }
+};
 
 /**
  * For list endpoints with an optional ?tournamentId filter: checks access when the filter

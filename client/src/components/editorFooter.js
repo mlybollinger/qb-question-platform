@@ -16,6 +16,8 @@ export function EditorFooter() {
     setStatus,
     onSubmit,
     hasExistingQuestion,
+    canEdit = true,
+    canChangeStatus,
   } = useQuestion();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -32,6 +34,8 @@ export function EditorFooter() {
     }
   };
 
+  if (!canEdit) return null;
+
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -45,7 +49,7 @@ export function EditorFooter() {
               placeholder="Choose a category"
             />
           </label>
-          {hasExistingQuestion && (
+          {hasExistingQuestion && canChangeStatus && (
             <div className="flex items-center gap-2">
               <span>Status</span>
               <SelectComponent options={STATUSES} value={status} setValue={setStatus} />

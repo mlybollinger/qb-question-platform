@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/combobox";
 import { cn } from "@/lib/utils";
 import { getMembers, searchQuestions, updateQuestion } from "../lib/api";
+import { useIsEditor } from "../context/tournamentContext";
 import { countCharacters, questionToText } from "../lib/format";
 import { renderMarkup } from "../lib/markup";
 
@@ -221,6 +222,7 @@ function Answer({ text }) {
 
 function ResultCard({ question, tournamentId, onStatus }) {
   const { id, tossup, bonus, category, status } = question;
+  const isEditor = useIsEditor();
   const text = questionToText(question);
 
   const copy = async () => {
@@ -268,7 +270,9 @@ function ResultCard({ question, tournamentId, onStatus }) {
           <Copy />
           Copy question
         </Button>
-        <StatusButton status={status} onChange={(next) => onStatus(id, next)} />
+        {isEditor
+          ? <StatusButton status={status} onChange={(next) => onStatus(id, next)} />
+          : <span className="text-sm capitalize text-ink-subtle-dark">{status}</span>}
       </div>
     </article>
   );

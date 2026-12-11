@@ -199,7 +199,10 @@ three `[10e/m/h] part\nANSWER: …` pairs for a bonus), which the server parses.
 **Response** `201` — created question with nested tossup or bonus. `400` with `{ "errors": { "fieldName": "message" } }` on validation failure.
 
 ### `PUT /questions/:id`
-**Body** — any subset of the `POST` fields. Nested `tossup` or `bonus` fields are updated in place.
+**Body** — any subset of the `POST` fields, plus `expectedUpdatedDate`. Nested `tossup` or `bonus` fields are updated in place.
+
+`expectedUpdatedDate` is the question's `updatedDate` as you last read it. It is required when saving text
+(`rawText`, `tossup` or `bonus`). If the question has been saved since, nothing changes and the response is `409`.
 
 Validation rules apply to any answer fields included in the request.
 

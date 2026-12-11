@@ -7,6 +7,7 @@ import { EditorHeader } from '../components/editorHeader';
 import { MdxEditor } from '../components/mdxEditor';
 import { EditorFooter } from '../components/editorFooter';
 import { getTournamentCategories, createQuestion } from '../lib/api';
+import { useUnsavedWarning } from '../lib/unsaved';
 
 export default function QuestionWriter() {
   const navigate = useNavigate();
@@ -15,6 +16,7 @@ export default function QuestionWriter() {
   const [questionType, setQuestionType] = useState('tossup');
   const [categories, setCategories] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState(null);
+  const release = useUnsavedWarning(text.trim() !== '');
 
   useEffect(() => {
     getTournamentCategories(tournamentId)
@@ -39,6 +41,7 @@ export default function QuestionWriter() {
         rawText: questionText,
       });
       toast.success('Question submitted');
+      release();
       navigate(`/tournament/${tournamentId}/editor/${question.id}`);
     } catch (err) {
       toast.error(`Error submitting question: ${err.response?.data?.error ?? err.message}`);

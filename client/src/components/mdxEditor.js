@@ -34,7 +34,7 @@ const PronunciationGuideDescriptor = {
 };
 
 export function MdxEditor() {
-  const { value, setValue, canEdit = true } = useQuestion();
+  const { value, setValue, canEdit = true, revision = 0, onNormalize } = useQuestion();
   const editorRef = useRef(null);
 
   const plugins = useMemo(
@@ -76,11 +76,16 @@ export function MdxEditor() {
     <div className="flex flex-col max-w-[800px]">
       <MDXEditor
         // Plugins are read once, so remount if editing rights change.
-        key={canEdit ? 'edit' : 'view'}
+        // A new revision replaces the text, which the editor only reads on mount.
+        key={`${canEdit}-${revision}`}
         readOnly={!canEdit}
         ref={editorRef}
         markdown={value}
-        onChange={setValue}
+        // The editor may reformat text as it loads; that isn't an unsaved change.
+        onChange={(markdown, isLoadFormatting) => {
+          setValue(markdown);
+          if (isLoadFormatting) onNormalize?.(markdown);
+        }}
         placeholder=""
         className="mdx-question-editor min-h-[200px]"
         plugins={plugins}

@@ -37,8 +37,8 @@ Done 2026-12-10: enforced on the server (`npm test`), and writers no longer see 
 
 ## 3. Not losing work
 
-- [ ] Warn before leaving the editor with unsaved changes.
-- [ ] Reject a save made against an outdated version of a question, without losing the text being saved.
+- [x] Warn before leaving the editor with unsaved changes.
+- [x] Reject a save made against an outdated version of a question, without losing the text being saved.
 
 ## 4. Hosting
 

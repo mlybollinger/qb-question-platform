@@ -29,4 +29,6 @@ export const updateQuestionSchema = z.object({
   ...fields,
   tossup: tossup.partial(),
   bonus: bonus.partial(),
+  // The question's updatedDate as the sender last saw it. Required when saving text.
+  expectedUpdatedDate: z.coerce.date(),
 }).partial();

@@ -2,6 +2,7 @@ import prisma from '../lib/prisma';
 import { QuestionType, QuestionStatus } from '@prisma/client';
 import { validateTossupFields, validateBonusFields, ValidationErrors } from '../lib/questionValidation';
 import { parseTossup, parseBonus } from '../lib/questionParser';
+import { HttpError } from '../lib/httpError';
 
 export class ValidationError extends Error {
   constructor(public errors: ValidationErrors) {
@@ -122,6 +123,7 @@ export const update = async (
     questionType?: QuestionType | string;
     categoryId?: number;
     status?: QuestionStatus;
+    expectedUpdatedDate?: Date;
     tossup?: { questionText?: string; answer?: string };
     bonus?: {
       bonusLeadin?: string;
@@ -129,7 +131,7 @@ export const update = async (
     };
   }
 ) => {
-  const { rawText, questionType, tossup: incomingTossup, bonus: incomingBonus, ...rest } = data;
+  const { rawText, questionType, expectedUpdatedDate, tossup: incomingTossup, bonus: incomingBonus, ...rest } = data;
   let tossup = incomingTossup;
   let bonus = incomingBonus;
 
@@ -150,41 +152,59 @@ export const update = async (
   const errors = runValidation({ tossup, bonus });
   if (Object.keys(errors).length > 0) throw new ValidationError(errors);
 
-  // A claimed question has no tossup/bonus row yet, so writing it for the first
-  // time must create that row (upsert) and move it out of the "claimed" status.
-  const existing = await prisma.question.findUniqueOrThrow({ where: { id }, select: { status: true } });
   const addsContent = Boolean(tossup || bonus);
-  if (existing.status === 'claimed' && addsContent && (rest.status === undefined || rest.status === 'claimed')) {
-    rest.status = 'written';
+  if (addsContent && !expectedUpdatedDate) {
+    throw new HttpError('expectedUpdatedDate is required when saving question text', 400);
   }
 
-  return prisma.question.update({
-    where: { id },
-    data: {
-      ...rest,
-      tossup: tossup ? {
-        upsert: {
-          create: tossup as { questionText: string; answer: string },
-          update: tossup,
-        },
-      } : undefined,
-      bonus: bonus ? {
-        upsert: {
-          create: {
-            bonusLeadin: bonus.bonusLeadin,
-            parts: bonus.parts ? { create: bonus.parts } : undefined,
+  return prisma.$transaction(async (tx) => {
+    // Bumping updatedDate first locks the row, so of two saves made from the same
+    // version only one matches; the other is refused instead of overwriting it.
+    const { count } = await tx.question.updateMany({
+      where: { id, updatedDate: expectedUpdatedDate },
+      data: { updatedDate: new Date() },
+    });
+    if (count === 0) {
+      // Throws Prisma's "not found" (a 404) if the question is gone.
+      await tx.question.findUniqueOrThrow({ where: { id }, select: { id: true } });
+      throw new HttpError('Someone else saved this question since you opened it', 409);
+    }
+
+    // A claimed question has no tossup/bonus row yet, so writing it for the first
+    // time must create that row (upsert) and move it out of the "claimed" status.
+    const existing = await tx.question.findUniqueOrThrow({ where: { id }, select: { status: true } });
+    if (existing.status === 'claimed' && addsContent && (rest.status === undefined || rest.status === 'claimed')) {
+      rest.status = 'written';
+    }
+
+    return tx.question.update({
+      where: { id },
+      data: {
+        ...rest,
+        tossup: tossup ? {
+          upsert: {
+            create: tossup as { questionText: string; answer: string },
+            update: tossup,
           },
-          update: {
-            bonusLeadin: bonus.bonusLeadin,
-            parts: bonus.parts ? {
-              deleteMany: {},
-              create: bonus.parts,
-            } : undefined,
+        } : undefined,
+        bonus: bonus ? {
+          upsert: {
+            create: {
+              bonusLeadin: bonus.bonusLeadin,
+              parts: bonus.parts ? { create: bonus.parts } : undefined,
+            },
+            update: {
+              bonusLeadin: bonus.bonusLeadin,
+              parts: bonus.parts ? {
+                deleteMany: {},
+                create: bonus.parts,
+              } : undefined,
+            },
           },
-        },
-      } : undefined,
-    },
-    include: questionInclude,
+        } : undefined,
+      },
+      include: questionInclude,
+    });
   });
 };
 

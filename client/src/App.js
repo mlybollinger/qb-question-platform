@@ -2,7 +2,7 @@ import React from "react";
 import "./global.css";
 import "@bruceblay/materia-ui-css/mako.css";
 import "./styles/materia-theme.css";
-import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
+import { createBrowserRouter, RouterProvider, Routes, Route } from "react-router-dom";
 import Navbar from "./components/navbar";
 import SetAdmin from "./pages/setAdmin";
 import QuestionWriter from "./pages/questionWriter";
@@ -47,6 +47,24 @@ function TournamentLayout() {
   );
 }
 
+function AppRoutes() {
+  return (
+    <>
+      <ToastContainer />
+      <Routes>
+        <Route path="/login" element={<Login />} />
+        <Route path="/signup" element={<Signup />} />
+        <Route path="/" element={<ProtectedRoute><Home /></ProtectedRoute>} />
+        <Route path="/tournament/:tournamentId/*" element={<ProtectedRoute><SetAccessGuard><TournamentLayout /></SetAccessGuard></ProtectedRoute>} />
+        <Route path="*" element={<NoMatch />} />
+      </Routes>
+    </>
+  );
+}
+
+// A "data router" is what lets pages block navigation (see lib/unsaved).
+const router = createBrowserRouter([{ path: "*", element: <AppRoutes /> }]);
+
 function App() {
   return (
     <>
@@ -54,16 +72,7 @@ function App() {
         @import
         url('https://fonts.googleapis.com/css2?family=Geologica:wght,SHRP@100,0;300,0;400,100;700,0&display=swap');
       </style>
-      <Router>
-        <ToastContainer />
-        <Routes>
-          <Route path="/login" element={<Login />} />
-          <Route path="/signup" element={<Signup />} />
-          <Route path="/" element={<ProtectedRoute><Home /></ProtectedRoute>} />
-          <Route path="/tournament/:tournamentId/*" element={<ProtectedRoute><SetAccessGuard><TournamentLayout /></SetAccessGuard></ProtectedRoute>} />
-          <Route path="*" element={<NoMatch />} />
-        </Routes>
-      </Router>
+      <RouterProvider router={router} />
     </>
   );
 }

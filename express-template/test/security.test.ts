@@ -73,6 +73,7 @@ test('question text update cannot carry a nested write', async () => {
   const q = await makeQuestion(mallory.id, mallorySet.id);
   await api('PUT', `/questions/${q.id}`, mallory, {
     tossup: { question: { update: { tournamentId: aliceSet.id } } },
+    expectedUpdatedDate: q.updatedDate,
   });
   assert.equal((await prisma.question.findUnique({ where: { id: q.id } })).tournamentId, mallorySet.id);
 });
@@ -111,6 +112,7 @@ test('the requests the editor sends still create, save and mark a question', asy
   const path = `/questions/${created.body.id}`;
   const saved = await api('PUT', path, mallory, {
     rawText: rawText.replace('this', 'that'), questionType: 'tossup', categoryId, status: 'written',
+    expectedUpdatedDate: created.body.updatedDate,
   });
   assert.equal(saved.status, 200);
   assert.match(saved.body.tossup.questionText, /name that/);

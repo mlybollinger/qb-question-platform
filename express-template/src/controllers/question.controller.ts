@@ -3,6 +3,7 @@ import { AuthRequest } from '../middleware/auth.middleware';
 import * as questionService from '../services/question.service';
 import { createQuestionSchema, updateQuestionSchema } from '../lib/questionSchemas';
 import { ZodError } from 'zod';
+import { HttpError } from '../lib/httpError';
 import { QuestionType, QuestionStatus } from '@prisma/client';
 
 const invalidBody = (res: Response, err: ZodError) => {
@@ -50,6 +51,7 @@ export const update = async (req: Request, res: Response) => {
     const question = await questionService.update(parseInt(req.params.id), data);
     res.json(question);
   } catch (err: any) {
+    if (err instanceof HttpError) throw err;
     if (err instanceof questionService.ValidationError) {
       return res.status(400).json({ errors: err.errors });
     }

@@ -4,6 +4,7 @@ import { FaBell } from "react-icons/fa";
 import { useTheme } from "../lib/theme";
 import { getTournaments } from "../lib/api";
 import { getCurrentUser, logout } from "../lib/auth";
+import { confirmLeave } from "../lib/unsaved";
 import { useIsEditor, useTournament } from "../context/tournamentContext";
 
 export default function Navbar() {
@@ -28,6 +29,7 @@ export default function Navbar() {
   };
 
   const signOut = () => {
+    if (!confirmLeave()) return;
     logout();
     navigate("/login", { replace: true });
   };

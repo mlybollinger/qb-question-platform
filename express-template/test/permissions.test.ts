@@ -17,8 +17,12 @@ const make = (author: { id: number }, status: string) =>
     },
   });
 
-const save = (user: { id: number }, id: number, extra: object = {}) =>
-  api('PUT', `/questions/${id}`, user, { rawText, questionType: 'tossup', categoryId, ...extra });
+const save = async (user: { id: number }, id: number, extra: object = {}) => {
+  const { updatedDate } = await prisma.question.findUniqueOrThrow({ where: { id } });
+  return api('PUT', `/questions/${id}`, user, {
+    rawText, questionType: 'tossup', categoryId, expectedUpdatedDate: updatedDate, ...extra,
+  });
+};
 
 before(async () => {
   await start();

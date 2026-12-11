@@ -43,6 +43,15 @@ export const create = async (req: AuthRequest, res: Response) => {
   }
 };
 
+// Set Admin sends 0 for a set with no packet count yet.
+const updateTournamentSchema = z.object({
+  name: z.string().trim().min(1, 'name is required'),
+  dueDate: z.union([z.null(), z.coerce.date()]),
+  numberOfPackets: z.number().int().min(0).nullable(),
+  questionsPerPacket: z.number().int().min(0).nullable(),
+  metadata: z.record(z.unknown()),
+}).partial();
+
 export const getQuestionCounts = async (req: Request, res: Response) => {
   try {
     const progress = await tournamentService.getQuestionCounts(parseInt(req.params.id));
@@ -54,7 +63,16 @@ export const getQuestionCounts = async (req: Request, res: Response) => {
 
 export const update = async (req: Request, res: Response) => {
   try {
-    const tournament = await tournamentService.update(parseInt(req.params.id), req.body);
+    const parsed = updateTournamentSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0];
+      return res.status(400).json({ error: `${issue.path.join('.') || 'body'}: ${issue.message}` });
+    }
+    const { metadata, ...fields } = parsed.data;
+    const tournament = await tournamentService.update(parseInt(req.params.id), {
+      ...fields,
+      metadata: metadata as Prisma.InputJsonValue | undefined,
+    });
     res.json(tournament);
   } catch (err: any) {
     res.status(400).json({ error: err.message });

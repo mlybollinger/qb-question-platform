@@ -1,9 +1,6 @@
 import bcrypt from 'bcryptjs';
 import prisma from '../lib/prisma';
 
-export const getAll = () =>
-  prisma.user.findMany({ select: { id: true, firstName: true, lastName: true, username: true, email: true } });
-
 export const getById = (id: number) =>
   prisma.user.findUnique({
     where: { id },

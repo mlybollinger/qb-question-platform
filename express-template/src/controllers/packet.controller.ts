@@ -1,6 +1,14 @@
 import { Request, Response } from 'express';
+import { z } from 'zod';
 import * as packetService from '../services/packet.service';
 import { AuthRequest } from '../middleware/auth.middleware';
+
+// Only these fields can be written; anything else in the body is dropped.
+const createPacketSchema = z.object({
+  tournamentId: z.number().int(),
+  packetNumber: z.number().int(),
+});
+const updatePacketSchema = createPacketSchema.pick({ packetNumber: true }).partial();
 
 export const getAll = async (req: AuthRequest, res: Response) => {
   const packets = await packetService.getAll({ in: req.tournamentScope ?? [] });
@@ -15,7 +23,7 @@ export const getById = async (req: Request, res: Response) => {
 
 export const create = async (req: Request, res: Response) => {
   try {
-    const packet = await packetService.create(req.body);
+    const packet = await packetService.create(createPacketSchema.parse(req.body) as { tournamentId: number; packetNumber: number });
     res.status(201).json(packet);
   } catch (err: any) {
     res.status(400).json({ error: err.message });
@@ -24,7 +32,7 @@ export const create = async (req: Request, res: Response) => {
 
 export const update = async (req: Request, res: Response) => {
   try {
-    const packet = await packetService.update(parseInt(req.params.id), req.body);
+    const packet = await packetService.update(parseInt(req.params.id), updatePacketSchema.parse(req.body));
     res.json(packet);
   } catch (err: any) {
     res.status(400).json({ error: err.message });

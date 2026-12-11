@@ -1,7 +1,14 @@
 import { Request, Response } from 'express';
 import { AuthRequest } from '../middleware/auth.middleware';
 import * as questionService from '../services/question.service';
+import { createQuestionSchema, updateQuestionSchema } from '../lib/questionSchemas';
+import { ZodError } from 'zod';
 import { QuestionType, QuestionStatus } from '@prisma/client';
+
+const invalidBody = (res: Response, err: ZodError) => {
+  const issue = err.issues[0];
+  return res.status(400).json({ error: `${issue.path.join('.') || 'body'}: ${issue.message}` });
+};
 
 export const getAll = async (req: AuthRequest, res: Response) => {
   const { authorId, questionType, status } = req.query;
@@ -21,8 +28,11 @@ export const getById = async (req: Request, res: Response) => {
 };
 
 export const create = async (req: AuthRequest, res: Response) => {
+  const parsed = createQuestionSchema.safeParse(req.body ?? {});
+  if (!parsed.success) return invalidBody(res, parsed.error);
   try {
-    const question = await questionService.create({ ...req.body, authorId: Number(req.userId) });
+    const data = parsed.data as Parameters<typeof questionService.create>[0];
+    const question = await questionService.create({ ...data, authorId: Number(req.userId) });
     res.status(201).json(question);
   } catch (err: any) {
     if (err instanceof questionService.ValidationError) {
@@ -33,8 +43,10 @@ export const create = async (req: AuthRequest, res: Response) => {
 };
 
 export const update = async (req: Request, res: Response) => {
+  const parsed = updateQuestionSchema.safeParse(req.body ?? {});
+  if (!parsed.success) return invalidBody(res, parsed.error);
   try {
-    const { authorId: _ignored, ...data } = req.body;
+    const data = parsed.data as Parameters<typeof questionService.update>[1];
     const question = await questionService.update(parseInt(req.params.id), data);
     res.json(question);
   } catch (err: any) {

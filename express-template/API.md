@@ -10,7 +10,9 @@ A user can only work with **sets** (tournaments) where they hold a role, `writer
 - **Set endpoints:** anything that names a set, whether by tournament id, a question, a packet, or a `tournamentId` in the body, returns `403` (`"You don't have access to this set"`) for non-members. A set that doesn't exist also returns `403`.
 - **List endpoints** (`GET /tournaments`, `GET /questions`, `GET /packets`) only return the user's own sets. Passing `?tournamentId=` for a set you're not on returns `403`.
 - **New sets:** creating a set makes the creator its `editor`.
-- **User accounts:** you can only change or delete your own account.
+- **User accounts:** you can only read, change or delete your own account.
+- **Request bodies:** writes accept only the fields listed here; anything else is ignored.
+- **Rate limits:** 10 failed logins per 15 minutes and 20 signups per hour, per IP address (`429` after that).
 
 ## Errors
 
@@ -22,16 +24,10 @@ anything unexpected `500` with `"Something went wrong"` (details are logged on t
 
 ## Users
 
-### `GET /users`
-Returns all users. Passwords are never included in any user response.
-
-**Response** `200`
-```json
-[{ "id": 1, "firstName": "Demo", "lastName": "Writer", "username": "demo", "email": "demo@example.com" }]
-```
-
 ### `GET /users/:id`
-**Response** `200` — user object, or `404` if not found.
+Own account only (`403` otherwise).
+
+**Response** `200` — user object.
 
 ### `POST /users`
 Signs up. No token needed.

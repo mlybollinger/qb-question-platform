@@ -11,6 +11,9 @@ import cors from 'cors';
 
 const app = express();
 
+// Behind a host's proxy, set TRUST_PROXY to the number of proxies so rate limits see the real client IP.
+if (process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PROXY));
+
 // cors first, so error responses (e.g. malformed JSON) still carry CORS headers.
 app.use(cors({
   origin: process.env.FRONTEND_URL || "http://localhost:3000"

@@ -86,9 +86,9 @@ export const update = (
   data: Partial<{
     name: string;
     metadata: Prisma.InputJsonValue;
-    dueDate: Date;
-    numberOfPackets: number;
-    questionsPerPacket: number;
+    dueDate: Date | null;
+    numberOfPackets: number | null;
+    questionsPerPacket: number | null;
     distribution: Prisma.InputJsonValue;
   }>
 ) => prisma.tournament.update({ where: { id }, data });

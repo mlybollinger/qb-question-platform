@@ -3,11 +3,6 @@ import * as userService from '../services/user.service';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 
-export const getAll = async (_req: Request, res: Response) => {
-  const users = await userService.getAll();
-  res.json(users);
-};
-
 export const getById = async (req: Request, res: Response) => {
   const user = await userService.getById(parseInt(req.params.id));
   if (!user) return res.status(404).json({ error: 'User not found' });
@@ -22,6 +17,9 @@ const createUserSchema = z.object({
   email: z.string().trim().email('Email is not valid').optional().or(z.literal('').transform(() => undefined)),
   password: z.string().min(8, 'Password must be at least 8 characters'),
 });
+
+// Only these fields can be changed on an existing account.
+const updateUserSchema = createUserSchema.omit({ password: true }).partial();
 
 export const create = async (req: Request, res: Response) => {
   const parsed = createUserSchema.safeParse(req.body ?? {});
@@ -39,12 +37,9 @@ export const create = async (req: Request, res: Response) => {
 };
 
 export const update = async (req: Request, res: Response) => {
-  try {
-    const user = await userService.update(parseInt(req.params.id), req.body);
-    res.json(user);
-  } catch (err: any) {
-    res.status(400).json({ error: err.message });
-  }
+  const parsed = updateUserSchema.safeParse(req.body ?? {});
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0].message });
+  res.json(await userService.update(parseInt(req.params.id), parsed.data));
 };
 
 export const remove = async (req: Request, res: Response) => {

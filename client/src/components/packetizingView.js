@@ -2,10 +2,10 @@ import { Fragment, forwardRef, useCallback, useEffect, useMemo, useRef, useState
 import { DndContext, DragOverlay, PointerSensor, useDraggable, useDroppable, useSensor, useSensors } from "@dnd-kit/core";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "react-toastify";
-import { ChevronDown, Shuffle, X } from "lucide-react";
+import { ChevronDown, Download, Shuffle, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { getPackets, getTournament, moveQuestion, packetizeTournament } from "../lib/api";
+import { exportPackets, getPackets, getTournament, moveQuestion, packetizeTournament } from "../lib/api";
 import { useIsEditor } from "../context/tournamentContext";
 
 const TYPES = [
@@ -89,6 +89,7 @@ export default function Packetizing() {
   const [shortfalls, setShortfalls] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isPacketizing, setIsPacketizing] = useState(false);
+  const [isDownloading, setIsDownloading] = useState(false);
   const [activeDrag, setActiveDrag] = useState(null); // { type, question }
   const latestMove = useRef(0);
   // A drag starts only after the pointer moves, so a plain click still opens the editor.
@@ -152,6 +153,23 @@ export default function Packetizing() {
     }
   };
 
+  const download = async () => {
+    setIsDownloading(true);
+    try {
+      const url = URL.createObjectURL(await exportPackets(tournamentId));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${tournament.name.replace(/[^\p{L}\p{N}]+/gu, "-")}-packets.zip`;
+      link.click();
+      // Not at once: some browsers start reading the file after click() returns.
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (err) {
+      toast.error(`Couldn't download packets: ${err.message}`);
+    } finally {
+      setIsDownloading(false);
+    }
+  };
+
   const handleDragEnd = async ({ active, over }) => {
     setActiveDrag(null);
     if (!over) return;
@@ -183,12 +201,18 @@ export default function Packetizing() {
             {numPackets} packets &bull; {expected.tossup} tossups / {expected.bonus} bonuses per packet &bull; {filled} of {totalSlots} slots filled
           </span>
         </div>
-        {isEditor && (
-          <Button onClick={runPacketize} disabled={isPacketizing || numPackets <= 0}>
-            <Shuffle className="size-4" />
-            {isPacketizing ? "Packetizing..." : filled > 0 ? "Re-packetize set" : "Packetize set"}
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={download} disabled={isDownloading || filled === 0}>
+            <Download className="size-4" />
+            {isDownloading ? "Preparing..." : "Download packets"}
           </Button>
-        )}
+          {isEditor && (
+            <Button onClick={runPacketize} disabled={isPacketizing || numPackets <= 0}>
+              <Shuffle className="size-4" />
+              {isPacketizing ? "Packetizing..." : filled > 0 ? "Re-packetize set" : "Packetize set"}
+            </Button>
+          )}
+        </div>
       </div>
 
       {numPackets <= 0 && (

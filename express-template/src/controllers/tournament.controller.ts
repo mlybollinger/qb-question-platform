@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import * as tournamentService from '../services/tournament.service';
 import * as packetService from '../services/packet.service';
+import * as exportService from '../services/export.service';
 import { AuthRequest } from '../middleware/auth.middleware';
 import { Prisma, TournamentRole } from '@prisma/client';
 import { z } from 'zod';
@@ -154,6 +155,11 @@ export const packetize = async (req: Request, res: Response) => {
   } catch (err: any) {
     res.status(400).json({ error: err.message });
   }
+};
+
+export const exportPackets = async (req: Request, res: Response) => {
+  const zip = await exportService.exportPackets(parseInt(req.params.id));
+  res.attachment('packets.zip').send(zip);
 };
 
 const ROLES = Object.values(TournamentRole);

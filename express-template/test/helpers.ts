@@ -49,3 +49,9 @@ export const makeUser = (username: string) =>
   prisma.user.create({
     data: { username, firstName: username, lastName: 'T', email: `${username}@example.com`, passwordHash: 'x' },
   });
+
+/** A GET that returns the response bytes. */
+export const download = async (path: string, user: { id: number }) => {
+  const res = await fetch(base + path, { headers: { Authorization: `Bearer ${jwt.sign({ sub: user.id }, 'test-secret')}` } });
+  return { status: res.status, body: Buffer.from(await res.arrayBuffer()) };
+};

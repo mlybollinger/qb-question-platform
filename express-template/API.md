@@ -111,6 +111,16 @@ Randomly packetizes the whole set according to the per-packet distribution (the 
 ```
 `needed` and `assigned` in `shortfalls` are totals across the whole set.
 
+### `GET /tournaments/:id/export`
+
+Downloads the packets as a zip of `.docx` files, one per packet. Any member of the set can use it.
+
+Each packet lists its tossups, then its bonuses, in slot order, with bold, italics, underlining and
+pronunciation guides kept, and an `<Author, Category>` line after each question. A slot the distribution
+calls for but nothing fills is marked `[No question in this slot]`.
+
+**Response** `200` — `application/zip`. `400` if nothing has been packetized.
+
 ### `DELETE /tournaments/:id`
 **Response** `204 No Content`
 

@@ -23,6 +23,7 @@ router.delete('/:id', editor, tournamentController.remove);
 router.get('/:id/categoryTree', member, tournamentController.getCategoryTree);
 router.get('/:id/categories', member, tournamentController.getCategories);
 router.get('/:id/search', member, searchController.search);
+router.get('/:id/export', member, tournamentController.exportPackets);
 router.get('/:id/distro', member, tournamentController.getDistro);
 router.get('/:id/members', member, tournamentController.getMembers);
 router.post('/:id/members', editor, tournamentController.addMember);

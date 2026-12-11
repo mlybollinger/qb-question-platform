@@ -63,7 +63,7 @@ Accepted consequence: someone importing other people's questions is credited for
 
 ## 7. Export
 
-- [ ] One `.docx` per packet, downloaded as a zip, keeping underlining, bold and pronunciation guides.
+- [x] One `.docx` per packet, downloaded as a zip, keeping underlining, bold and pronunciation guides.
 
 ## Left for later
 

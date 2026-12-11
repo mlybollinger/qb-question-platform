@@ -223,6 +223,31 @@ Validation rules apply to any answer fields included in the request.
 
 ---
 
+## Import
+
+Brings in questions from text in the standard layout. Any member of the set can use it.
+
+### `POST /tournaments/:id/import/preview`
+Reads text into questions and saves nothing.
+
+**Body** `{ "text": "string, one paragraph per line, with the editor's formatting marks" }`
+
+**Response** `200`
+```json
+{
+  "questions": [{ "questionType": "tossup", "text": "…\nANSWER: …", "categoryId": 9, "errors": [] }],
+  "ignored": ["lines that were not part of any question"]
+}
+```
+`categoryId` comes from an `<Author, Category>` tag that names one of the set's categories, else `null`.
+
+### `POST /tournaments/:id/import`
+**Body** `{ "questions": [{ "text": "…", "categoryId": 9 }] }` (up to 500)
+
+Each question that passes the editor's checks is saved as `written`, with the caller as author.
+
+**Response** `200` — `{ "imported": [0, 2], "failed": [{ "index": 1, "errors": ["…"] }] }`
+
 ## Comments
 
 A flat thread on each question, open to every member of its set. Questions returned by the question, search

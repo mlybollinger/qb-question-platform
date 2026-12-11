@@ -76,6 +76,9 @@ export default function Navbar() {
           <Link to={`${t}/all-questions`} className="text-primary underline-offset-[0.25em] py-2 pr-4 pl-2">
             All Questions
           </Link>
+          <Link to={`${t}/import`} className="text-primary underline-offset-[0.25em] py-2 pr-4 pl-2">
+            Import
+          </Link>
         </ul>
         <li className="text-primary underline-offset-[0.25em] py-2 px-4 font-body">Editing</li>
         <ul className="flex flex-col list-none pl-4">

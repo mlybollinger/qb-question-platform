@@ -28,6 +28,7 @@
     "is-hotkey": "^0.2.0",
     "lexical": "^0.11.0",
     "lucide-react": "^1.16.0",
+    "mammoth": "^1.13.1",
     "radix-ui": "^1.4.3",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",

@@ -54,10 +54,10 @@ Done 2026-12-10: enforced on the server (`npm test`), and writers no longer see 
 
 ## 6. Import
 
-- [ ] Writers and editors can upload `.docx` or paste text in the standard question / `ANSWER:` layout, keeping underlining.
-- [ ] Preview before saving. Categories are assigned there, prefilled from tags where they match.
-- [ ] Questions failing the existing checks (underlined answer, "For 10 points") are flagged, to be fixed or skipped. Valid ones import without waiting.
-- [ ] Imported questions arrive as `written` and belong to the importer. No author matching.
+- [x] Writers and editors can upload `.docx` or paste text in the standard question / `ANSWER:` layout, keeping underlining.
+- [x] Preview before saving. Categories are assigned there, prefilled from tags where they match.
+- [x] Questions failing the existing checks (underlined answer, "For 10 points") are flagged, to be fixed or skipped. Valid ones import without waiting.
+- [x] Imported questions arrive as `written` and belong to the importer. No author matching.
 
 Accepted consequence: someone importing other people's questions is credited for them, and a writer cannot delete a bad import.
 

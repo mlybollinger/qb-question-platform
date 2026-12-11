@@ -6,9 +6,10 @@ export type Run = { text: string; bold?: boolean; italics?: boolean; underline?:
 type Token = { text: string; mark?: string };
 
 // Escapes, pronunciation guides, the power mark, then the formatting marks.
-const TOKEN = /\\(.)|<PronunciationGuide\s+word="([^"]*)"\s+pg="([^"]*)"\s*\/>|\(\*\)|(\*\*|\*|_|<\/?u>)|&#x20;|&nbsp;/g;
+const TOKEN = /\\(.)|<PronunciationGuide\s+word="([^"]*)"\s+pg="([^"]*)"\s*\/>|\(\*\)|(\*\*\*|\*\*|\*|_|<\/?u>)|&#x20;|&nbsp;/g;
 
 const STYLES: Record<string, Partial<Run>> = {
+  '***': { bold: true, italics: true },
   '**': { bold: true },
   '*': { italics: true },
   // _…_ is the plain-text form of underline (see the answerline validation).

@@ -55,6 +55,9 @@ export const createQuestion = (data) => api.post('/questions/', data);
 export const getComments = (questionId) => api.get(`/questions/${questionId}/comments`);
 export const addComment = (questionId, body) => api.post(`/questions/${questionId}/comments`, { body });
 
+export const previewImport = (tournamentId, text) => api.post(`/tournaments/${tournamentId}/import/preview`, { text });
+export const importQuestions = (tournamentId, questions) => api.post(`/tournaments/${tournamentId}/import`, { questions });
+
 // Search within a set
 export const searchQuestions = (tournamentId, params) => api.get(`/tournaments/${tournamentId}/search`, { params });
 

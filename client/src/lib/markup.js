@@ -1,9 +1,10 @@
 import { Fragment } from 'react';
 
 // Escapes, pronunciation guides, the power mark, then the formatting marks.
-const TOKEN = /\\(.)|<PronunciationGuide\s+word="([^"]*)"\s+pg="([^"]*)"\s*\/>|\(\*\)|(\*\*|\*|_|<\/?u>)|&#x20;|&nbsp;/g;
+const TOKEN = /\\(.)|<PronunciationGuide\s+word="([^"]*)"\s+pg="([^"]*)"\s*\/>|\(\*\)|(\*\*\*|\*\*|\*|_|<\/?u>)|&#x20;|&nbsp;/g;
 
 const MARKS = {
+  '***': (children, key) => <strong key={key}><em>{children}</em></strong>,
   '**': (children, key) => <strong key={key}>{children}</strong>,
   '*': (children, key) => <em key={key}>{children}</em>,
   // _…_ is the plain-text form of underline (see the answerline validation).

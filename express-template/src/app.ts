@@ -18,6 +18,8 @@ if (process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PRO
 app.use(cors({
   origin: process.env.FRONTEND_URL || "http://localhost:3000"
 }))
+// Imports carry a whole set's text, over the default 100kb limit.
+app.use(/^\/api\/tournaments\/\d+\/import/, express.json({ limit: '1mb' }));
 app.use(express.json());
 app.use((req, res, next) => {
   res.on('finish', () => console.log(`${req.method} ${req.path} ${res.statusCode}`));

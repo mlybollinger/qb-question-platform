@@ -285,13 +285,13 @@ function ResultCard({ question, tournamentId, onStatus }) {
 function StatusButton({ status, onChange }) {
   const next = NEXT_STATUS[status];
   return (
-    <div className="flex items-center gap-px">
+    <div data-slot="split-button" className="flex items-center gap-px">
       <Button size="sm" className="cursor-pointer rounded-r-none" disabled={!next} onClick={() => onChange(next)}>
         {next ? `Mark ${next}` : "Proofread"}
       </Button>
       <Menu.Root>
         {/* A plain trigger: the menu needs a ref, which Button doesn't forward. */}
-        <Menu.Trigger className={cn(buttonVariants({ size: "icon-sm" }), "cursor-pointer rounded-l-none border-0")} aria-label={`Change status (now ${status})`}>
+        <Menu.Trigger data-slot="button" data-variant="default" className={cn(buttonVariants({ size: "icon-sm" }), "cursor-pointer rounded-l-none")} aria-label={`Change status (now ${status})`}>
           <ChevronDown />
         </Menu.Trigger>
         <Menu.Portal>

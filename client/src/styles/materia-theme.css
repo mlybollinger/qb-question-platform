@@ -173,6 +173,32 @@ html[data-theme="materia"] [data-slot="button"]:hover:not(:disabled) {
   color: var(--mako-ink-label-hi);
 }
 
+/* Split buttons (e.g. "Mark edited" + its status menu) are one bevelled window: the
+   wrapper draws the frame, the halves sit flat inside it, and a line in the frame's white divides them. */
+html[data-theme="materia"] [data-slot="split-button"] {
+  gap: 0;
+  background:
+    radial-gradient(ellipse 95% 95% at 0% 0%, var(--mako-win-tl) 0%, transparent 74%),
+    radial-gradient(ellipse 95% 95% at 100% 100%, var(--mako-win-br) 0%, transparent 74%),
+    linear-gradient(135deg, var(--mako-win-tl), var(--mako-win-br));
+  border: 2px solid var(--mako-border-light);
+  border-radius: var(--mako-radius);
+  box-shadow:
+    inset 0 0 0 1px var(--mako-border-mid),
+    inset 0 0 0 2px var(--mako-border-inner),
+    0 0 0 1px var(--mako-border-slope),
+    0 0 0 2px var(--mako-border-outer);
+}
+html[data-theme="materia"] [data-slot="split-button"] > [data-slot="button"] {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+html[data-theme="materia"] [data-slot="split-button"] > [data-slot="button"] + [data-slot="button"] {
+  border-left: 2px solid var(--mako-border-light);
+}
+
 /* Quiet buttons (ghost, link, tabs, inline "Claim" actions) stay flat. */
 html[data-theme="materia"] [data-slot="button"][data-variant="ghost"],
 html[data-theme="materia"] [data-slot="button"][data-variant="link"],
@@ -247,24 +273,39 @@ html[data-theme="materia"] select:focus {
   outline: 1px solid var(--mako-ink-label);
   outline-offset: 1px;
 }
-/* Input groups (e.g. the category combobox) are one field: the group draws the box,
-   and the input and its trigger button sit flat inside it. */
-html[data-theme="materia"] [data-slot="input-group"] {
+/* Selects keep the app's chevron, drawn in the theme's ink. */
+html[data-theme="materia"] select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23f0f0f4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 16px 16px;
+}
+/* Input groups (e.g. the category combobox), the search bar and the Category/Author
+   chip boxes are one field each: the wrapper draws the box, and the input and its
+   buttons sit flat inside it. */
+html[data-theme="materia"] [data-slot="input-group"],
+html[data-theme="materia"] form[role="search"],
+html[data-theme="materia"] [data-slot="combobox-chips"] {
   background-color: rgba(0, 0, 32, 0.45);
   border: 1px solid var(--mako-border-inner);
   border-radius: var(--mako-radius);
 }
-html[data-theme="materia"] [data-slot="input-group"]:focus-within {
+html[data-theme="materia"] [data-slot="input-group"]:focus-within,
+html[data-theme="materia"] form[role="search"]:focus-within,
+html[data-theme="materia"] [data-slot="combobox-chips"]:focus-within {
   outline: 1px solid var(--mako-ink-label);
   outline-offset: 1px;
 }
-html[data-theme="materia"] [data-slot="input-group"] input:not([type="checkbox"]):not([type="radio"]) {
+html[data-theme="materia"] [data-slot="input-group"] input:not([type="checkbox"]):not([type="radio"]),
+html[data-theme="materia"] form[role="search"] input:not([type="checkbox"]):not([type="radio"]),
+html[data-theme="materia"] [data-slot="combobox-chips"] input:not([type="checkbox"]):not([type="radio"]) {
   background: transparent;
   border: 0;
   outline: none;
   box-shadow: none;
 }
-html[data-theme="materia"] [data-slot="input-group"] button {
+html[data-theme="materia"] [data-slot="input-group"] button,
+html[data-theme="materia"] form[role="search"] button {
   background: none;
   border-color: transparent;
   box-shadow: none;

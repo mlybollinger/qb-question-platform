@@ -73,6 +73,9 @@ export default function Home() {
         <span className="text-primary no-underline">Quote</span>
       </div>
       <div className="flex items-center gap-4 text-ink-subtle-dark">
+        <NewSetDialog>
+          <Button>+ New set</Button>
+        </NewSetDialog>
         <span>{user?.username}</span>
         <button type="button" onClick={signOut} className={`cursor-pointer bg-transparent border-0 px-0 py-2 text-primary underline ${FOCUS}`}>
           Sign out

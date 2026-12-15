@@ -6,3 +6,16 @@ client/src/package-lock.json
 *.sqlite3
 __pycache__/**
 *.pyc
+
+# AI agent / tooling files
+.claude/
+.agents/
+.impeccable/
+skills-lock.json
+CLAUDE.md
+AGENTS.md
+PLAN.md
+PRODUCT.md
+
+# Build output
+client/build/

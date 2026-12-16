@@ -56,8 +56,148 @@ pre {
   border-radius: 8px;
 }
 
+/* Our own toolbar buttons, boxed like the built-in B, I and U. The extra class outranks
+   the toolbar's own button styles. */
+.mdx-question-editor .pg-button,
+.mdx-question-editor .special-char-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+}
+
+html[data-theme="materia"] .mdx-question-editor .mdxeditor-toolbar .pg-button,
+html[data-theme="materia"] .mdx-question-editor .mdxeditor-toolbar .special-char-button {
+  width: 32px;
+  height: 32px;
+  border-color: var(--mako-ink) !important;
+}
+
 .pg-button {
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.special-char-button {
+  font-family: "Times New Roman", Times, serif;
+  font-size: 20px;
+}
+
+.special-char-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  z-index: 50;
+  padding: 8px;
+  max-height: var(--radix-popover-content-available-height);
+  overflow-y: auto;
+  background: #fff;
+  border: 1px solid var(--light-line-color);
+  border-radius: 6px;
+}
+
+.special-char {
+  min-width: 32px;
+  height: 32px;
+  font-family: "Times New Roman", Times, serif;
+  font-size: 18px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.special-char:hover,
+.special-char:focus-visible,
+.special-char[aria-pressed="true"] {
+  background: #e4e4e4;
+}
+
+.special-char-shift {
+  align-self: flex-start;
   padding: 0 8px;
+  font-size: 14px;
+}
+
+html[data-theme="materia"] .special-char-grid {
+  background: linear-gradient(135deg, var(--mako-win-tl), var(--mako-win-br));
+  border: 2px solid var(--mako-border-light);
+  border-radius: var(--mako-radius);
+}
+
+/* A serif here: the theme's pixel font makes the accents hard to tell apart. */
+html[data-theme="materia"] .special-char:not(.special-char-shift) {
+  font-family: "Times New Roman", Times, serif !important;
+  font-size: 20px !important;
+  text-shadow: none !important;
+}
+
+html[data-theme="materia"] .special-char {
+  color: var(--mako-ink);
+}
+
+html[data-theme="materia"] .special-char:hover,
+html[data-theme="materia"] .special-char:focus-visible,
+html[data-theme="materia"] .special-char[aria-pressed="true"] {
+  background: rgba(56, 200, 232, 0.15);
+}
+
+/* Only PG is outlined. */
+.mdx-question-editor .special-char-button {
+  border-color: transparent;
+}
+
+html[data-theme="materia"] .mdx-question-editor .mdxeditor-toolbar .special-char-button {
+  border-color: transparent !important;
+}
+
+.mdx-question-editor .special-char-button {
+  cursor: pointer;
+}
+
+.mdx-question-editor .special-char-button:hover {
+  background: #ececec;
+}
+
+/* A soft bubble: rounded, lightly shadowed, with no box around each character. */
+.special-char-grid {
+  padding: 12px;
+  border-color: #e8e8e8;
+}
+
+.special-char {
+  border: 1px solid transparent;
+  transition: background-color 0.12s;
+}
+
+html[data-theme="materia"] .mdx-question-editor .mdxeditor-toolbar .special-char-button:hover {
+  background: rgba(56, 200, 232, 0.15) !important;
+}
+
+html[data-theme="materia"] .special-char-grid {
+  border: 1px solid var(--mako-border-mid);
+}
+
+html[data-theme="materia"] .special-char-grid .special-char {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+html[data-theme="materia"] .special-char-grid .special-char:hover,
+html[data-theme="materia"] .special-char-grid .special-char:focus-visible,
+html[data-theme="materia"] .special-char-grid .special-char[aria-pressed="true"] {
+  background: rgba(56, 200, 232, 0.22) !important;
+}
+
+.special-char-grid .special-char {
+  background: #ececec;
+}
+
+.special-char-grid .special-char:hover,
+.special-char-grid .special-char:focus-visible,
+.special-char-grid .special-char[aria-pressed="true"] {
+  background: #d8d8d8;
 }

@@ -11,6 +11,7 @@ import {
 import '@mdxeditor/editor/style.css';
 import './slateEditor.css';
 import { useQuestion } from '../context/questionContext';
+import { SpecialCharacterPicker } from './specialCharacters';
 
 const PronunciationGuideDescriptor = {
   name: 'PronunciationGuide',
@@ -46,6 +47,7 @@ export function MdxEditor() {
             <UndoRedo />
             <Separator />
             <BoldItalicUnderlineToggles />
+            <Separator />
             <button
               className="mdxeditor-toolbar-button pg-button"
               title="Add Pronunciation Guide"
@@ -63,6 +65,7 @@ export function MdxEditor() {
             >
               PG
             </button>
+            <SpecialCharacterPicker />
           </>
         ),
       }),

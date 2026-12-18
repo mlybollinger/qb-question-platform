@@ -1,5 +1,5 @@
 import { Fragment, forwardRef, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { DndContext, DragOverlay, PointerSensor, useDraggable, useDroppable, useSensor, useSensors } from "@dnd-kit/core";
+import { DndContext, DragOverlay, MeasuringStrategy, PointerSensor, useDraggable, useDroppable, useSensor, useSensors } from "@dnd-kit/core";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "react-toastify";
 import { ChevronLeft, ChevronRight, Download, Pin, Shuffle } from "lucide-react";
@@ -27,13 +27,24 @@ const CELL = "border-0 border-solid border-r border-b border-stroke-light p-0 al
 const STICKY_TOP = "sticky top-0 z-20";
 const STICKY_LEFT = "sticky left-0 z-10";
 
-// The grid pages through packets rather than scrolling sideways: as many columns as fit
-// at COLUMN_MIN or wider, beside the ROW_HEADER column of slot labels. Frozen packets
-// take columns on the left and stay there on every page.
+// The grid is a carousel of packet columns: as many as fit at COLUMN_MIN or wider, beside
+// the ROW_HEADER column of slot labels. Frozen packets take columns on the left and stay
+// put; the rest slide under them (a transform, never a sideways scroll, so there is no
+// horizontal scrollbar) and come to rest on a column edge.
 const COLUMN_MIN = 192;
 const ROW_HEADER = 64;
-// While a question is dragged onto an arrow, the page turns this often.
-const DRAG_PAGE_MS = 600;
+// While a question is dragged onto an arrow, the carousel steps one column this often.
+const DRAG_STEP_MS = 350;
+// A trackpad swipe settles this long after its last wheel event (momentum included).
+const SWIPE_SETTLE_MS = 140;
+// How far past a column edge a swipe must carry to settle on the next column.
+const SWIPE_COMMIT = 0.15;
+const SLIDE = "transform 240ms cubic-bezier(0.22, 1, 0.36, 1)";
+// Arrow-key steps are quicker, so holding a key down glides along.
+const KEY_SLIDE = "transform 110ms cubic-bezier(0.22, 1, 0.36, 1)";
+// Sliding cells read their offset from the table, so a swipe restyles one element and
+// re-renders nothing.
+const SLIDING_CELL = { transform: "translateX(var(--carousel-x, 0px))", transition: "var(--carousel-t, none)" };
 // The heavier rule between frozen packets and the paged ones. Important, as the Materia
 // theme sets every table cell's border colour.
 const FROZEN_EDGE = "border-r-2 !border-r-stroke";
@@ -111,9 +122,10 @@ export default function Packetizing() {
   const latestMove = useRef(0);
   const gridRef = useRef(null);
   const [gridWidth, setGridWidth] = useState(0);
-  const [page, setPage] = useState(0);
+  const tableRef = useRef(null);
+  const [index, setIndex] = useState(0); // first sliding column in view
   const [frozenIds, setFrozenIds] = useState([]);
-  const dragPager = useRef(null);
+  const dragStepper = useRef(null);
   // A drag starts only after the pointer moves, so a plain click still opens the editor.
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
 
@@ -149,41 +161,114 @@ export default function Packetizing() {
     return () => observer.disconnect();
   }, [hasGrid]);
 
-  // Columns that fit, all one width, so a short last page doesn't stretch.
+  // Columns that fit, all one width, filling the grid.
   const fit = gridWidth ? Math.max(1, Math.floor((gridWidth - ROW_HEADER) / COLUMN_MIN)) : 1;
   const columnWidth = gridWidth ? Math.max(COLUMN_MIN, Math.floor((gridWidth - ROW_HEADER) / fit)) : COLUMN_MIN;
 
-  // Frozen packets sit on the left in packet order; the rest are paged in the columns left.
+  // Frozen packets sit on the left in packet order; the rest slide in the columns left over.
   const frozenPackets = visiblePackets.filter((p) => frozenIds.includes(p.id));
-  const flowingPackets = visiblePackets.filter((p) => !frozenIds.includes(p.id));
-  const pageSize = Math.max(1, fit - frozenPackets.length);
-  const pageCount = Math.max(1, Math.ceil(flowingPackets.length / pageSize));
-  const currentPage = Math.min(page, pageCount - 1);
-  const pagePackets = flowingPackets.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
-  const columns = [...frozenPackets, ...pagePackets];
-  const canFreezeMore = frozenPackets.length < fit - 1; // always leave a column to page
+  const slidingPackets = visiblePackets.filter((p) => !frozenIds.includes(p.id));
+  const inView = Math.max(1, fit - frozenPackets.length); // sliding columns on screen
+  const maxIndex = Math.max(0, slidingPackets.length - inView);
+  const first = Math.min(index, maxIndex);
+  const shownSliding = slidingPackets.slice(first, first + inView);
+  const columns = [...frozenPackets, ...slidingPackets];
+  const canFreezeMore = frozenPackets.length < fit - 1; // always leave a column to slide
   const lastFrozenId = frozenPackets.at(-1)?.id;
+  const slideIndex = (packetId) => slidingPackets.findIndex((p) => p.id === packetId);
 
-  const pageBy = useCallback(
-    (direction) => setPage((p) => Math.max(0, Math.min(Math.min(p, pageCount - 1) + direction, pageCount - 1))),
-    [pageCount]
+  const step = useCallback(
+    (direction) => setIndex((i) => Math.max(0, Math.min(Math.min(i, maxIndex) + direction, maxIndex))),
+    [maxIndex]
   );
   const toggleFrozen = (id) => setFrozenIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
-  const rangeLabel = pagePackets.length
-    ? `Packets ${pagePackets[0].packetNumber}\u2013${pagePackets.at(-1).packetNumber} \u00b7 page ${currentPage + 1} of ${pageCount}`
+  const rangeLabel = shownSliding.length
+    ? `Packets ${shownSliding[0].packetNumber}\u2013${shownSliding.at(-1).packetNumber} of ${slidingPackets.length}`
     : "";
 
-  const stopDragPaging = () => {
-    clearInterval(dragPager.current);
-    dragPager.current = null;
-  };
-  useEffect(() => stopDragPaging, []);
+  // Where the carousel sits, in px; written straight to the table, not through state.
+  const offset = useRef(0);
+  const placeCarousel = useCallback((px, transition) => {
+    offset.current = px;
+    const table = tableRef.current;
+    if (!table) return;
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    table.style.setProperty("--carousel-x", `${-px}px`);
+    table.style.setProperty("--carousel-t", transition && !reduceMotion ? transition : "none");
+  }, []);
+  const keyStep = useRef(false); // the next move came from the keyboard
+  useLayoutEffect(() => {
+    placeCarousel(first * columnWidth, keyStep.current ? KEY_SLIDE : SLIDE);
+    keyStep.current = false;
+  }, [first, columnWidth, placeCarousel]);
 
-  // Holding a dragged question over an arrow keeps turning pages that way.
+  // Trackpad: a horizontal swipe moves the columns with the fingers, then settles on a
+  // column edge once the swipe (and its momentum) ends. Shift + wheel does the same.
+  // Vertical scrolling is left alone.
+  const carousel = useRef({ columnWidth, maxIndex });
+  carousel.current = { columnWidth, maxIndex };
+  useEffect(() => {
+    const el = gridRef.current;
+    if (!hasGrid || !el) return undefined;
+    let settle = null;
+    let swipeStart = 0;
+    const onWheel = (e) => {
+      const dx = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.shiftKey ? e.deltaY : 0;
+      if (!dx) return;
+      e.preventDefault(); // also keeps the swipe from turning into browser back/forward
+      const { columnWidth: width, maxIndex: last } = carousel.current;
+      if (settle === null) swipeStart = offset.current;
+      placeCarousel(Math.max(0, Math.min(offset.current + dx, last * width)), null);
+      clearTimeout(settle);
+      settle = setTimeout(() => {
+        settle = null;
+        const at = offset.current / width;
+        const base = Math.floor(at);
+        const moved = offset.current - swipeStart;
+        const next = moved > 0 ? base + (at - base > SWIPE_COMMIT ? 1 : 0)
+          : moved < 0 ? base + (at - base > 1 - SWIPE_COMMIT ? 1 : 0)
+          : Math.round(at);
+        const settled = Math.max(0, Math.min(next, last));
+        setIndex(settled);
+        placeCarousel(settled * width, SLIDE);
+      }, SWIPE_SETTLE_MS);
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => {
+      el.removeEventListener("wheel", onWheel);
+      clearTimeout(settle);
+    };
+  }, [hasGrid, placeCarousel]);
+
+  // Arrow keys step a column while focus is in the grid; Home and End go to either end.
+  const handleGridKeyDown = (e) => {
+    if (e.target.closest("input, textarea, select, [contenteditable='true']")) return;
+    const moves = { ArrowLeft: () => step(-1), ArrowRight: () => step(1), Home: () => setIndex(0), End: () => setIndex(maxIndex) };
+    if (!moves[e.key]) return;
+    e.preventDefault();
+    keyStep.current = true;
+    moves[e.key]();
+  };
+
+  // Tabbing to a question in a column out of view brings that column in.
+  const handleGridFocus = (e) => {
+    const col = Number(e.target.closest("[data-slide]")?.dataset.slide);
+    if (Number.isNaN(col)) return;
+    if (col < first) setIndex(col);
+    else if (col >= first + inView) setIndex(col - inView + 1);
+  };
+
+  const stopDragStepping = () => {
+    clearInterval(dragStepper.current);
+    dragStepper.current = null;
+  };
+  useEffect(() => stopDragStepping, []);
+
+  // Holding a dragged question over an arrow keeps the carousel stepping that way.
   const handleDragOver = ({ over }) => {
-    stopDragPaging();
+    stopDragStepping();
     const direction = over?.data.current?.page;
-    if (direction) dragPager.current = setInterval(() => pageBy(direction), DRAG_PAGE_MS);
+    if (direction) dragStepper.current = setInterval(() => step(direction), DRAG_STEP_MS);
   };
 
   // grid[type][packetId][questionNumber] = packetQuestion
@@ -239,7 +324,7 @@ export default function Packetizing() {
   };
 
   const handleDragEnd = async ({ active, over }) => {
-    stopDragPaging();
+    stopDragStepping();
     // The source cell may have slid out of the window mid-drag; the drag-start copy remains.
     const drag = active.data.current ?? activeDrag;
     setActiveDrag(null);
@@ -313,27 +398,38 @@ export default function Packetizing() {
           sensors={sensors}
           onDragStart={({ active }) => setActiveDrag(active.data.current)}
           onDragOver={handleDragOver}
-          onDragCancel={() => { stopDragPaging(); setActiveDrag(null); }}
+          onDragCancel={() => { stopDragStepping(); setActiveDrag(null); }}
           onDragEnd={handleDragEnd}
+          // Columns slide during a drag, so drop targets are re-measured as they move; and
+          // the grid must never auto-scroll sideways.
+          measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
+          autoScroll={{ threshold: { x: 0, y: 0.2 } }}
         >
-        {/* The key on the left; paging at the top right, over the columns it turns. Inside
-            the DndContext so the arrows take dragged questions. */}
+        {/* The key on the left; the arrows at the top right. Inside the DndContext so the
+            arrows take dragged questions. */}
         <div className="flex items-end justify-between gap-6">
           <Legend />
-          {pageCount > 1 && (
-            <div className="flex items-center gap-3 shrink-0">
-              <span className="font-mono text-xs text-ink-subtle-dark whitespace-nowrap">Page {currentPage + 1} of {pageCount}</span>
-              <div className="flex gap-1">
-                <PageArrow direction={-1} disabled={currentPage === 0} label={rangeLabel} dragging={Boolean(activeDrag)} onPage={pageBy} />
-                <PageArrow direction={1} disabled={currentPage >= pageCount - 1} label={rangeLabel} dragging={Boolean(activeDrag)} onPage={pageBy} />
-              </div>
+          {maxIndex > 0 && (
+            <div className="flex gap-1 shrink-0">
+              <PageArrow direction={-1} disabled={first === 0} label={rangeLabel} dragging={Boolean(activeDrag)} onPage={step} />
+              <PageArrow direction={1} disabled={first >= maxIndex} label={rangeLabel} dragging={Boolean(activeDrag)} onPage={step} />
             </div>
           )}
         </div>
-        {/* Pages rather than scrolling sideways; it only scrolls across if the window
-            narrows below what the frozen packets need. */}
-        <div ref={gridRef} className="flex-1 min-h-0 overflow-auto rounded-lg border border-solid border-stroke-light bg-white">
+        <div className="relative flex-1 min-h-0 overflow-hidden rounded-lg border border-solid border-stroke-light bg-white">
+        {/* Scrolls down only. Focusable, so arrow keys move the carousel. */}
+        <div
+          ref={gridRef}
+          tabIndex={0}
+          role="region"
+          aria-label={`Packets grid, ${rangeLabel}. Left and right arrow keys move between packets.`}
+          onKeyDown={handleGridKeyDown}
+          onFocus={handleGridFocus}
+          onScroll={(e) => { if (e.currentTarget.scrollLeft) e.currentTarget.scrollLeft = 0; }}
+          className="h-full overflow-y-auto overflow-x-hidden overscroll-x-none outline-none"
+        >
           <table
+            ref={tableRef}
             className="table-fixed border-separate border-spacing-0 border-0 text-sm"
             style={{ width: ROW_HEADER + columns.length * columnWidth }}
           >
@@ -343,13 +439,15 @@ export default function Packetizing() {
             </colgroup>
             <thead>
               <tr>
-                <th className={cn(CELL, STICKY_TOP, "left-0 z-30 bg-canvas")} />
+                <th className={cn(CELL, STICKY_TOP, "left-0 z-40 bg-canvas")} />
                 {columns.map((packet) => {
                   const frozen = frozenIds.includes(packet.id);
                   return (
                     <th
                       key={packet.id}
-                      className={cn(CELL, STICKY_TOP, "bg-canvas pl-3 pr-1.5 py-1.5 text-left font-normal", packet.id === lastFrozenId && FROZEN_EDGE)}
+                      data-slide={frozen ? undefined : slideIndex(packet.id)}
+                      style={frozen ? undefined : SLIDING_CELL}
+                      className={cn(CELL, STICKY_TOP, "bg-canvas pl-3 pr-1.5 py-1.5 text-left font-normal", frozen && "z-30", packet.id === lastFrozenId && FROZEN_EDGE)}
                     >
                       <div className="flex items-center justify-between gap-1">
                         <span className="truncate">
@@ -376,21 +474,32 @@ export default function Packetizing() {
                       {label.toUpperCase()}
                     </th>
                     {frozenPackets.length > 0 && (
-                      <td className={cn(CELL, "bg-primary-light", FROZEN_EDGE)} colSpan={frozenPackets.length} />
+                      <td className={cn(CELL, "relative z-[1] bg-primary-light", FROZEN_EDGE)} colSpan={frozenPackets.length} />
                     )}
-                    {pagePackets.length > 0 && <td className={cn(CELL, "bg-primary-light")} colSpan={pagePackets.length} />}
+                    {slidingPackets.length > 0 && <td className={cn(CELL, "bg-primary-light")} colSpan={slidingPackets.length} />}
                   </tr>
                   {Array.from({ length: rowCounts[key] }, (_, i) => i + 1).map((number) => (
                     <tr key={`${key}-${number}`}>
                       <th className={cn(CELL, STICKY_LEFT, "bg-canvas px-3 py-2 text-left font-mono text-xs font-normal text-ink-subtle-dark whitespace-nowrap")}>
                         {short} {number}
                       </th>
-                      {columns.map((packet) => (
-                        <td key={packet.id} className={cn(CELL, packet.id === lastFrozenId && FROZEN_EDGE)}>
+                      {columns.map((packet) => {
+                        const frozen = frozenIds.includes(packet.id);
+                        const slide = frozen ? -1 : slideIndex(packet.id);
+                        return (
+                        <td
+                          key={packet.id}
+                          data-slide={frozen ? undefined : slide}
+                          style={frozen ? undefined : SLIDING_CELL}
+                          // Frozen cells are opaque and above, so sliding cells pass under them.
+                          className={cn(CELL, frozen && "relative z-[1] bg-page", packet.id === lastFrozenId && FROZEN_EDGE)}
+                        >
                           <Slot
                             type={key}
                             packetId={packet.id}
                             number={number}
+                            // Out of view (under the frozen columns or past the edge): no drops.
+                            offscreen={!frozen && (slide < first || slide >= first + inView)}
                             category={grid[key][packet.id]?.[number]?.category?.name}
                             accepts={activeDrag?.type === key && canMoveTo(activeDrag, grid[key][packet.id]?.[number])}
                           >
@@ -407,13 +516,15 @@ export default function Packetizing() {
                             )}
                           </Slot>
                         </td>
-                      ))}
+                        );
+                      })}
                     </tr>
                   ))}
                 </Fragment>
               ))}
             </tbody>
           </table>
+        </div>
         </div>
         <DragOverlay dropAnimation={null}>
           {activeDrag && <CellCard question={activeDrag.question} className="shadow-lg ring-2 ring-primary cursor-grabbing" />}
@@ -424,12 +535,12 @@ export default function Packetizing() {
   );
 }
 
-// Turns the page of packets. While a question is being dragged it is also a drop target:
-// holding the question over it keeps turning pages, so every packet stays reachable.
+// Steps the carousel one packet. While a question is being dragged it is also a drop
+// target: holding the question over it keeps stepping, so every packet stays reachable.
 function PageArrow({ direction, disabled, label, dragging, onPage }) {
   const { setNodeRef, isOver } = useDroppable({ id: `page:${direction}`, data: { page: direction }, disabled });
   const Icon = direction < 0 ? ChevronLeft : ChevronRight;
-  const name = direction < 0 ? "Previous page" : "Next page";
+  const name = direction < 0 ? "Previous packet" : "Next packet";
   // Button doesn't forward refs, so the wrapper is the drop target.
   return (
     <span ref={setNodeRef} className="inline-flex">
@@ -473,8 +584,8 @@ function FreezeToggle({ number, frozen, disabled, onToggle }) {
 
 // A drop target for one slot. While dragging, the slots that can take the question are
 // highlighted.
-function Slot({ type, packetId, number, category, accepts, children }) {
-  const { setNodeRef, isOver } = useDroppable({ id: `${type}:${packetId}:${number}`, data: { type, packetId, number } });
+function Slot({ type, packetId, number, category, accepts, offscreen, children }) {
+  const { setNodeRef, isOver } = useDroppable({ id: `${type}:${packetId}:${number}`, data: { type, packetId, number }, disabled: offscreen });
   return (
     <div
       ref={setNodeRef}

@@ -1,8 +1,8 @@
-import { Fragment, forwardRef, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, forwardRef, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { DndContext, DragOverlay, PointerSensor, useDraggable, useDroppable, useSensor, useSensors } from "@dnd-kit/core";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "react-toastify";
-import { ChevronDown, Download, Shuffle, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, Pin, Shuffle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { exportPackets, getPackets, getTournament, moveQuestion, packetizeTournament } from "../lib/api";
@@ -15,6 +15,7 @@ const TYPES = [
 
 // Same status colours as the All Questions grid.
 const STATUS_STYLES = {
+  claimed: "claim-cell bg-claim text-claim-ink",
   written: "bg-status-blue text-[#190b6c]",
   edited: "bg-status-green text-[#0B6C15]",
   proofread: "bg-status-green text-[#0B6C15]",
@@ -26,6 +27,17 @@ const CELL = "border-0 border-solid border-r border-b border-stroke-light p-0 al
 const STICKY_TOP = "sticky top-0 z-20";
 const STICKY_LEFT = "sticky left-0 z-10";
 
+// The grid pages through packets rather than scrolling sideways: as many columns as fit
+// at COLUMN_MIN or wider, beside the ROW_HEADER column of slot labels. Frozen packets
+// take columns on the left and stay there on every page.
+const COLUMN_MIN = 192;
+const ROW_HEADER = 64;
+// While a question is dragged onto an arrow, the page turns this often.
+const DRAG_PAGE_MS = 600;
+// The heavier rule between frozen packets and the paged ones. Important, as the Materia
+// theme sets every table cell's border colour.
+const FROZEN_EDGE = "border-r-2 !border-r-stroke";
+
 const cleanAnswer = (text = "") =>
   text
     .replace(/\([^()]*\)|\[[^[\]]*\]/g, "")
@@ -36,6 +48,7 @@ const cleanAnswer = (text = "") =>
     .trim();
 
 const answerFor = (question) => {
+  if (question.claim && !question.tossup && !question.bonus) return cleanAnswer(question.claim.answer);
   if (question.tossup) return cleanAnswer(question.tossup.mainAnswer ?? question.tossup.answer);
   if (question.bonus) return question.bonus.parts.map((p) => cleanAnswer(p.mainAnswer ?? p.answer)).join(" / ");
   return "";
@@ -62,22 +75,27 @@ const perPacketCounts = (tournamentCategories = []) => {
   return { tossup, bonus };
 };
 
-// Optimistic version of POST /packets/move: put the question in the target slot,
-// swapping with whatever is there.
-const applyMove = (packets, questionId, targetPacketId, targetNumber) => {
-  const source = packets.flatMap((p) => p.packetQuestions).find((pq) => pq.questionId === questionId);
-  if (!source) return packets;
-  const occupant = packets
-    .find((p) => p.id === targetPacketId)
-    ?.packetQuestions.find((pq) => pq.question && pq.questionType === source.questionType && pq.questionNumber === targetNumber);
-  const moved = { ...source, packetId: targetPacketId, questionNumber: targetNumber };
-  const swapped = occupant && { ...occupant, packetId: source.packetId, questionNumber: source.questionNumber };
-  return packets.map((packet) => {
-    let pqs = packet.packetQuestions.filter((pq) => pq.id !== source.id && pq.id !== occupant?.id);
-    if (packet.id === targetPacketId) pqs = [...pqs, moved];
-    if (swapped && packet.id === source.packetId) pqs = [...pqs, swapped];
-    return pqs === packet.packetQuestions ? packet : { ...packet, packetQuestions: pqs };
+// The slot rules POST /packets/move enforces: any slot in the same packet, or a slot of
+// the same category in another. `from` and `to` are slots ({ packetId, categoryId }).
+const canMoveTo = (from, to) =>
+  Boolean(to) && (from.packetId === to.packetId || (from.categoryId != null && from.categoryId === to.categoryId));
+
+// Optimistic version of that move: the two slots trade questions, and within a packet
+// their categories too.
+const applyMove = (packets, source, target) => {
+  const carried = (from) => ({
+    questionId: from.questionId,
+    question: from.question,
+    ...(source.packetId === target.packetId && { categoryId: from.categoryId, category: from.category }),
   });
+  return packets.map((packet) => ({
+    ...packet,
+    packetQuestions: packet.packetQuestions.map((pq) => {
+      if (pq.id === source.id) return { ...pq, ...carried(target) };
+      if (pq.id === target.id) return { ...pq, ...carried(source) };
+      return pq;
+    }),
+  }));
 };
 
 export default function Packetizing() {
@@ -86,12 +104,16 @@ export default function Packetizing() {
   const isEditor = useIsEditor();
   const [tournament, setTournament] = useState(null);
   const [packets, setPackets] = useState([]);
-  const [shortfalls, setShortfalls] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isPacketizing, setIsPacketizing] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
   const [activeDrag, setActiveDrag] = useState(null); // { type, question }
   const latestMove = useRef(0);
+  const gridRef = useRef(null);
+  const [gridWidth, setGridWidth] = useState(0);
+  const [page, setPage] = useState(0);
+  const [frozenIds, setFrozenIds] = useState([]);
+  const dragPager = useRef(null);
   // A drag starts only after the pointer moves, so a plain click still opens the editor.
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
 
@@ -115,15 +137,62 @@ export default function Packetizing() {
     [packets, numPackets]
   );
 
+  // Measure the grid, and again whenever it is resized.
+  const hasGrid = !isLoading && visiblePackets.length > 0;
+  useLayoutEffect(() => {
+    const el = gridRef.current;
+    if (!hasGrid || !el) return undefined;
+    const measure = () => setGridWidth(el.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [hasGrid]);
+
+  // Columns that fit, all one width, so a short last page doesn't stretch.
+  const fit = gridWidth ? Math.max(1, Math.floor((gridWidth - ROW_HEADER) / COLUMN_MIN)) : 1;
+  const columnWidth = gridWidth ? Math.max(COLUMN_MIN, Math.floor((gridWidth - ROW_HEADER) / fit)) : COLUMN_MIN;
+
+  // Frozen packets sit on the left in packet order; the rest are paged in the columns left.
+  const frozenPackets = visiblePackets.filter((p) => frozenIds.includes(p.id));
+  const flowingPackets = visiblePackets.filter((p) => !frozenIds.includes(p.id));
+  const pageSize = Math.max(1, fit - frozenPackets.length);
+  const pageCount = Math.max(1, Math.ceil(flowingPackets.length / pageSize));
+  const currentPage = Math.min(page, pageCount - 1);
+  const pagePackets = flowingPackets.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
+  const columns = [...frozenPackets, ...pagePackets];
+  const canFreezeMore = frozenPackets.length < fit - 1; // always leave a column to page
+  const lastFrozenId = frozenPackets.at(-1)?.id;
+
+  const pageBy = useCallback(
+    (direction) => setPage((p) => Math.max(0, Math.min(Math.min(p, pageCount - 1) + direction, pageCount - 1))),
+    [pageCount]
+  );
+  const toggleFrozen = (id) => setFrozenIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
+  const rangeLabel = pagePackets.length
+    ? `Packets ${pagePackets[0].packetNumber}\u2013${pagePackets.at(-1).packetNumber} \u00b7 page ${currentPage + 1} of ${pageCount}`
+    : "";
+
+  const stopDragPaging = () => {
+    clearInterval(dragPager.current);
+    dragPager.current = null;
+  };
+  useEffect(() => stopDragPaging, []);
+
+  // Holding a dragged question over an arrow keeps turning pages that way.
+  const handleDragOver = ({ over }) => {
+    stopDragPaging();
+    const direction = over?.data.current?.page;
+    if (direction) dragPager.current = setInterval(() => pageBy(direction), DRAG_PAGE_MS);
+  };
+
   // grid[type][packetId][questionNumber] = packetQuestion
   const grid = useMemo(() => {
     const g = { tossup: {}, bonus: {} };
     for (const packet of visiblePackets) {
       g.tossup[packet.id] = {};
       g.bonus[packet.id] = {};
-      for (const pq of packet.packetQuestions) {
-        if (pq.question) g[pq.questionType][packet.id][pq.questionNumber] = pq;
-      }
+      for (const pq of packet.packetQuestions) g[pq.questionType][packet.id][pq.questionNumber] = pq;
     }
     return g;
   }, [visiblePackets]);
@@ -144,7 +213,6 @@ export default function Packetizing() {
     try {
       const result = await packetizeTournament(tournamentId);
       setPackets(result.packets);
-      setShortfalls(result.shortfalls);
       toast.success(result.shortfalls.length ? "Packetized, with some gaps" : "Packetized");
     } catch (err) {
       toast.error(err.message);
@@ -171,17 +239,29 @@ export default function Packetizing() {
   };
 
   const handleDragEnd = async ({ active, over }) => {
+    stopDragPaging();
+    // The source cell may have slid out of the window mid-drag; the drag-start copy remains.
+    const drag = active.data.current ?? activeDrag;
     setActiveDrag(null);
-    if (!over) return;
-    const { type, questionId, packetId: fromPacket, number: fromNumber } = active.data.current;
+    if (!over || !drag || over.data.current?.page) return;
+    const { type, packetId: fromPacket, number: fromNumber } = drag;
     const target = over.data.current;
     if (target.type !== type || (target.packetId === fromPacket && target.number === fromNumber)) return;
 
+    const source = grid[type][fromPacket][fromNumber];
+    const destination = grid[type][target.packetId]?.[target.number];
+    if (!canMoveTo(source, destination)) {
+      toast.info(destination
+        ? `That slot is for ${destination.category?.name ?? "another category"}. Between packets, a question can only move to a slot of its own category.`
+        : "There is no slot there. Re-packetize the set to create empty slots.");
+      return;
+    }
+
     const previous = packets;
     const moveId = ++latestMove.current;
-    setPackets(applyMove(packets, questionId, target.packetId, target.number));
+    setPackets(applyMove(packets, source, destination));
     try {
-      const updated = await moveQuestion({ questionId, packetId: target.packetId, questionNumber: target.number });
+      const updated = await moveQuestion({ questionId: source.questionId, packetId: target.packetId, questionNumber: target.number });
       if (moveId === latestMove.current) setPackets(updated);
     } catch (err) {
       if (moveId === latestMove.current) setPackets(previous);
@@ -221,32 +301,71 @@ export default function Packetizing() {
         </p>
       )}
 
-      {shortfalls?.length > 0 && <ShortfallList shortfalls={shortfalls} onClose={() => setShortfalls(null)} />}
-
-      <Legend />
-
       {visiblePackets.length === 0 ? (
+        <>
+        <Legend />
         <div className="flex items-center justify-center p-12 rounded-lg border border-dashed border-stroke-light text-ink-subtle">
           {isEditor ? "No packets yet. Packetize the set to fill them." : "No packets yet."}
         </div>
+        </>
       ) : (
         <DndContext
           sensors={sensors}
           onDragStart={({ active }) => setActiveDrag(active.data.current)}
-          onDragCancel={() => setActiveDrag(null)}
+          onDragOver={handleDragOver}
+          onDragCancel={() => { stopDragPaging(); setActiveDrag(null); }}
           onDragEnd={handleDragEnd}
         >
-        <div className="flex-1 min-h-0 overflow-auto rounded-lg border border-solid border-stroke-light bg-white">
-          <table className="border-separate border-spacing-0 border-0 text-sm">
+        {/* The key on the left; paging at the top right, over the columns it turns. Inside
+            the DndContext so the arrows take dragged questions. */}
+        <div className="flex items-end justify-between gap-6">
+          <Legend />
+          {pageCount > 1 && (
+            <div className="flex items-center gap-3 shrink-0">
+              <span className="font-mono text-xs text-ink-subtle-dark whitespace-nowrap">Page {currentPage + 1} of {pageCount}</span>
+              <div className="flex gap-1">
+                <PageArrow direction={-1} disabled={currentPage === 0} label={rangeLabel} dragging={Boolean(activeDrag)} onPage={pageBy} />
+                <PageArrow direction={1} disabled={currentPage >= pageCount - 1} label={rangeLabel} dragging={Boolean(activeDrag)} onPage={pageBy} />
+              </div>
+            </div>
+          )}
+        </div>
+        {/* Pages rather than scrolling sideways; it only scrolls across if the window
+            narrows below what the frozen packets need. */}
+        <div ref={gridRef} className="flex-1 min-h-0 overflow-auto rounded-lg border border-solid border-stroke-light bg-white">
+          <table
+            className="table-fixed border-separate border-spacing-0 border-0 text-sm"
+            style={{ width: ROW_HEADER + columns.length * columnWidth }}
+          >
+            <colgroup>
+              <col style={{ width: ROW_HEADER }} />
+              {columns.map((packet) => <col key={packet.id} style={{ width: columnWidth }} />)}
+            </colgroup>
             <thead>
               <tr>
-                <th className={cn(CELL, STICKY_TOP, "left-0 z-30 bg-canvas w-16 min-w-16")} />
-                {visiblePackets.map((packet) => (
-                  <th key={packet.id} className={cn(CELL, STICKY_TOP, "bg-canvas px-3 py-2 text-left font-normal")}>
-                    <span className="font-mono text-xs text-ink-subtle-dark">PACKET</span>{" "}
-                    <span className="text-ink">{packet.packetNumber}</span>
-                  </th>
-                ))}
+                <th className={cn(CELL, STICKY_TOP, "left-0 z-30 bg-canvas")} />
+                {columns.map((packet) => {
+                  const frozen = frozenIds.includes(packet.id);
+                  return (
+                    <th
+                      key={packet.id}
+                      className={cn(CELL, STICKY_TOP, "bg-canvas pl-3 pr-1.5 py-1.5 text-left font-normal", packet.id === lastFrozenId && FROZEN_EDGE)}
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="truncate">
+                          <span className="font-mono text-xs text-ink-subtle-dark">PACKET</span>{" "}
+                          <span className="text-ink">{packet.packetNumber}</span>
+                        </span>
+                        <FreezeToggle
+                          number={packet.packetNumber}
+                          frozen={frozen}
+                          disabled={!frozen && !canFreezeMore}
+                          onToggle={() => toggleFrozen(packet.id)}
+                        />
+                      </div>
+                    </th>
+                  );
+                })}
               </tr>
             </thead>
             <tbody>
@@ -256,22 +375,32 @@ export default function Packetizing() {
                     <th className={cn(CELL, STICKY_LEFT, "bg-primary-light px-3 py-1.5 text-left font-mono text-xs font-normal text-primary-dark")}>
                       {label.toUpperCase()}
                     </th>
-                    <td className={cn(CELL, "bg-primary-light")} colSpan={visiblePackets.length} />
+                    {frozenPackets.length > 0 && (
+                      <td className={cn(CELL, "bg-primary-light", FROZEN_EDGE)} colSpan={frozenPackets.length} />
+                    )}
+                    {pagePackets.length > 0 && <td className={cn(CELL, "bg-primary-light")} colSpan={pagePackets.length} />}
                   </tr>
                   {Array.from({ length: rowCounts[key] }, (_, i) => i + 1).map((number) => (
                     <tr key={`${key}-${number}`}>
                       <th className={cn(CELL, STICKY_LEFT, "bg-canvas px-3 py-2 text-left font-mono text-xs font-normal text-ink-subtle-dark whitespace-nowrap")}>
                         {short} {number}
                       </th>
-                      {visiblePackets.map((packet) => (
-                        <td key={packet.id} className={CELL}>
-                          <Slot type={key} packetId={packet.id} number={number} activeType={activeDrag?.type}>
-                            {grid[key][packet.id]?.[number] && (
+                      {columns.map((packet) => (
+                        <td key={packet.id} className={cn(CELL, packet.id === lastFrozenId && FROZEN_EDGE)}>
+                          <Slot
+                            type={key}
+                            packetId={packet.id}
+                            number={number}
+                            category={grid[key][packet.id]?.[number]?.category?.name}
+                            accepts={activeDrag?.type === key && canMoveTo(activeDrag, grid[key][packet.id]?.[number])}
+                          >
+                            {grid[key][packet.id]?.[number]?.question && (
                               <QuestionCell
                                 canMove={isEditor}
                                 type={key}
                                 packetId={packet.id}
                                 number={number}
+                                categoryId={grid[key][packet.id][number].categoryId}
                                 question={grid[key][packet.id][number].question}
                                 onOpen={(id) => navigate(`/tournament/${tournamentId}/editor/${id}`)}
                               />
@@ -295,27 +424,80 @@ export default function Packetizing() {
   );
 }
 
-// A drop target for one slot. Only slots of the dragged question's type react.
-function Slot({ type, packetId, number, activeType, children }) {
+// Turns the page of packets. While a question is being dragged it is also a drop target:
+// holding the question over it keeps turning pages, so every packet stays reachable.
+function PageArrow({ direction, disabled, label, dragging, onPage }) {
+  const { setNodeRef, isOver } = useDroppable({ id: `page:${direction}`, data: { page: direction }, disabled });
+  const Icon = direction < 0 ? ChevronLeft : ChevronRight;
+  const name = direction < 0 ? "Previous page" : "Next page";
+  // Button doesn't forward refs, so the wrapper is the drop target.
+  return (
+    <span ref={setNodeRef} className="inline-flex">
+    <Button
+      variant="outline"
+      size="icon"
+      aria-label={`${name} (${label})`}
+      title={`${name} \u00b7 ${label}`}
+      disabled={disabled}
+      onClick={() => onPage(direction)}
+      className={cn("cursor-pointer", dragging && !disabled && "ring-2 ring-primary", isOver && "bg-primary-light")}
+    >
+      <Icon className="size-4" />
+    </Button>
+    </span>
+  );
+}
+
+// Freezes a packet: it moves to the left edge and stays there on every page.
+function FreezeToggle({ number, frozen, disabled, onToggle }) {
+  const label = frozen
+    ? `Unfreeze packet ${number}`
+    : disabled
+      ? "No room to freeze another packet"
+      : `Freeze packet ${number}: keep it on the left as you change pages`;
+  return (
+    <Button
+      variant="ghost"
+      size="icon-xs"
+      aria-pressed={frozen}
+      aria-label={frozen ? `Unfreeze packet ${number}` : `Freeze packet ${number}`}
+      title={label}
+      disabled={disabled}
+      onClick={onToggle}
+      className={frozen ? "text-primary" : "text-ink-faint hover:text-ink"}
+    >
+      <Pin className={cn("size-3.5", frozen && "fill-current")} />
+    </Button>
+  );
+}
+
+// A drop target for one slot. While dragging, the slots that can take the question are
+// highlighted.
+function Slot({ type, packetId, number, category, accepts, children }) {
   const { setNodeRef, isOver } = useDroppable({ id: `${type}:${packetId}:${number}`, data: { type, packetId, number } });
-  const accepts = activeType === type;
   return (
     <div
       ref={setNodeRef}
       className={cn(
-        "relative w-48 h-14",
-        accepts && isOver && "after:absolute after:inset-0 after:ring-2 after:ring-inset after:ring-primary after:bg-[rgba(82,26,241,0.08)] after:pointer-events-none after:content-['']"
+        "relative w-full h-14",
+        accepts && "slot-accepts after:absolute after:inset-0 after:bg-[rgba(82,26,241,0.07)] after:pointer-events-none after:content-['']",
+        accepts && isOver && "after:ring-2 after:ring-inset after:ring-primary"
       )}
     >
-      {children ?? <div className="w-full h-full px-3 py-2 box-border text-ink-faint">&mdash;</div>}
+      {children ?? (
+        <div className="flex flex-col justify-between w-full h-full px-3 py-2 box-border text-ink-faint">
+          <span>&mdash;</span>
+          <span className="truncate font-mono text-[11px]">{category}</span>
+        </div>
+      )}
     </div>
   );
 }
 
-function QuestionCell({ type, packetId, number, question, onOpen, canMove }) {
+function QuestionCell({ type, packetId, number, categoryId, question, onOpen, canMove }) {
   const { setNodeRef, listeners, attributes, isDragging } = useDraggable({
     id: `question:${question.id}`,
-    data: { type, packetId, number, questionId: question.id, question },
+    data: { type, packetId, number, categoryId, questionId: question.id, question },
     disabled: !canMove,
   });
   return (
@@ -338,7 +520,7 @@ const CellCard = forwardRef(function CellCard({ question, className, canMove, ..
       type="button"
       title={`${answer}\n${question.category?.name ?? ""} · ${question.status}\n${canMove ? "Drag to move, click to edit" : "Click to open"}`}
       className={cn(
-        "flex flex-col items-start justify-between gap-1 w-48 h-14 px-3 py-2 box-border m-0",
+        "flex flex-col items-start justify-between gap-1 w-full h-14 px-3 py-2 box-border m-0",
         "border-0 rounded-none text-left hover:brightness-95 touch-none",
         STATUS_STYLES[question.status] ?? "bg-white",
         className
@@ -353,43 +535,14 @@ const CellCard = forwardRef(function CellCard({ question, className, canMove, ..
 
 function Legend() {
   return (
-    <div className="flex items-center gap-4 font-mono text-xs text-ink-subtle-dark">
-      <span className="flex items-center gap-1.5"><span className="inline-block size-3 rounded-sm bg-status-blue" /> written</span>
-      <span className="flex items-center gap-1.5"><span className="inline-block size-3 rounded-sm bg-status-green" /> edited / proofread</span>
-      <span className="flex items-center gap-1.5"><span className="inline-block w-3 text-center text-ink-faint">&mdash;</span> empty slot</span>
-      <span className="ml-auto">Drag a question to move it; drop on another to swap.</span>
-    </div>
-  );
-}
-
-function ShortfallList({ shortfalls, onClose }) {
-  const [isOpen, setIsOpen] = useState(false);
-  const missing = shortfalls.reduce((sum, s) => sum + (s.needed - s.assigned), 0);
-  const categories = new Set(shortfalls.map((s) => s.categoryId)).size;
-  return (
-    <div className="flex flex-col gap-3 rounded-lg border border-solid border-stroke-light bg-status-yellow px-4 py-2 shrink-0">
-      <div className="flex items-center justify-between gap-6">
-        <span>
-          <span className="font-medium">{missing} empty slot{missing === 1 ? "" : "s"}</span>
-          {" "}&mdash; {categories} categor{categories === 1 ? "y needs" : "ies need"} more questions.
-        </span>
-        <div className="flex items-center gap-1">
-          <Button variant="ghost" size="sm" onClick={() => setIsOpen((o) => !o)} aria-expanded={isOpen}>
-            {isOpen ? "Hide" : "Show"} categories
-            <ChevronDown className={cn("size-4 transition-transform", isOpen && "rotate-180")} />
-          </Button>
-          <Button variant="ghost" size="icon-sm" aria-label="Dismiss" onClick={onClose}>
-            <X className="size-4" />
-          </Button>
-        </div>
+    <div className="flex flex-col gap-1 min-w-0 font-mono text-xs text-ink-subtle-dark">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <span className="flex items-center gap-1.5"><span className="inline-block size-3 rounded-sm bg-claim" /> claimed</span>
+        <span className="flex items-center gap-1.5"><span className="inline-block size-3 rounded-sm bg-status-blue" /> written</span>
+        <span className="flex items-center gap-1.5"><span className="inline-block size-3 rounded-sm bg-status-green" /> edited / proofread</span>
+        <span className="flex items-center gap-1.5"><span className="inline-block w-3 text-center text-ink-faint">&mdash;</span> empty slot</span>
       </div>
-      {isOpen && <div className="flex flex-wrap gap-2 max-h-32 overflow-y-auto pb-1">
-        {shortfalls.map((s) => (
-          <span key={`${s.categoryId}-${s.questionType}`} className="rounded-md bg-white border border-solid border-stroke-light px-2 py-1 text-xs">
-            {s.categoryName} <span className="font-mono text-ink-subtle-dark">{s.questionType === "tossup" ? "TU" : "B"} {s.assigned}/{s.needed}</span>
-          </span>
-        ))}
-      </div>}
+      <span>Drag a question to move it; drop on another to swap.</span>
     </div>
   );
 }

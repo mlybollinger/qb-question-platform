@@ -383,3 +383,15 @@ html[data-theme="materia"] .bg-status-red {
 html[data-theme="materia"] .bg-status-blue { box-shadow: inset 3px 0 0 var(--mako-ink-label); }
 html[data-theme="materia"] .bg-status-green { box-shadow: inset 3px 0 0 var(--mako-ink-green); }
 html[data-theme="materia"] .bg-status-yellow { box-shadow: inset 3px 0 0 var(--mako-ink-yellow); }
+
+/* Claimed cells on the Packetizing page, treated like the status chips above. */
+html[data-theme="materia"] .claim-cell {
+  background-color: #4a1f40 !important;
+  color: var(--mako-ink) !important;
+  box-shadow: inset 3px 0 0 #f08cc4;
+}
+
+/* Where a dragged question can go: the theme's cyan, as the purple vanishes on black. */
+html[data-theme="materia"] .slot-accepts::after {
+  background-color: rgba(56, 200, 232, 0.18);
+}

@@ -3,11 +3,13 @@ import { QuestionType } from '@prisma/client';
 
 const packetQuestionInclude = {
   include: {
+    category: true,
     question: {
       include: {
         tossup: true,
         bonus: { include: { parts: { orderBy: { partNumber: 'asc' as const } } } },
         category: true,
+        claim: true,
         author: { select: { id: true, username: true } },
       },
     },
@@ -42,9 +44,12 @@ export const update = (id: number, data: { packetNumber?: number }) =>
 export const remove = (id: number) => prisma.packet.delete({ where: { id } });
 
 /**
- * Moves a question to a slot (packet + question number). If another question is
- * already in that slot, the two swap places. Slots are per question type, so a
- * tossup can only go to a tossup slot.
+ * Moves a question to a slot (packet + question number), swapping with whatever is
+ * there. Slots are per question type, so a tossup can only go to a tossup slot.
+ *
+ * Each packet keeps the categories the distribution gave it:
+ * - within a packet any two slots can trade places, and their categories go with them;
+ * - between packets, only slots of the same category can trade questions.
  * Returns the tournament's packets after the change.
  */
 export const moveQuestion = async (data: { questionId: number; packetId: number; questionNumber: number }) => {
@@ -65,22 +70,25 @@ export const moveQuestion = async (data: { questionId: number; packetId: number;
       throw new Error('Questions can only be moved between packets of the same tournament');
     }
 
-    const occupant = await tx.packetQuestion.findFirst({
-      where: { packetId, questionType: source.questionType, questionNumber, id: { not: source.id } },
+    const slot = await tx.packetQuestion.findFirst({
+      where: { packetId, questionType: source.questionType, questionNumber },
     });
+    if (!slot) throw new Error('There is no slot there. Re-packetize the set to create empty slots.');
+    if (slot.id === source.id) return target.tournamentId;
 
-    if (occupant?.questionId) {
-      // Swap: the occupant takes the source's old slot.
-      await tx.packetQuestion.update({
-        where: { id: occupant.id },
-        data: { packetId: source.packetId, questionNumber: source.questionNumber },
-      });
-    } else if (occupant) {
-      // Leftover slot whose question was deleted; it no longer holds anything.
-      await tx.packetQuestion.delete({ where: { id: occupant.id } });
+    const samePacket = slot.packetId === source.packetId;
+    if (!samePacket && (source.categoryId === null || slot.categoryId !== source.categoryId)) {
+      throw new Error('Between packets, a question can only move to a slot of the same category');
     }
 
-    await tx.packetQuestion.update({ where: { id: source.id }, data: { packetId, questionNumber } });
+    await tx.packetQuestion.update({
+      where: { id: slot.id },
+      data: { questionId: source.questionId, categoryId: source.categoryId },
+    });
+    await tx.packetQuestion.update({
+      where: { id: source.id },
+      data: { questionId: slot.questionId, categoryId: slot.categoryId },
+    });
     return target.tournamentId;
   });
 
@@ -95,9 +103,13 @@ type Shortfall = {
   assigned: number;
 };
 
-type PoolQuestion = { id: number; categoryId: number; questionType: QuestionType };
-
-const STATUS_RANK: Record<string, number> = { proofread: 0, edited: 1, written: 2 };
+type Slot = {
+  packetId: number;
+  questionType: QuestionType;
+  questionNumber: number;
+  categoryId: number;
+  questionId: number | null;
+};
 
 const shuffle = <T>(items: T[]): T[] => {
   const a = [...items];
@@ -109,12 +121,11 @@ const shuffle = <T>(items: T[]): T[] => {
 };
 
 // Random order, but avoid running the same category back to back when possible.
-const spreadByCategory = (questions: PoolQuestion[]): PoolQuestion[] => {
-  const remaining = shuffle(questions);
-  const ordered: PoolQuestion[] = [];
+const spreadByCategory = (categoryIds: number[]): number[] => {
+  const remaining = shuffle(categoryIds);
+  const ordered: number[] = [];
   while (remaining.length) {
-    const prev = ordered[ordered.length - 1];
-    let idx = remaining.findIndex((q) => q.categoryId !== prev?.categoryId);
+    let idx = remaining.findIndex((id) => id !== ordered[ordered.length - 1]);
     if (idx === -1) idx = 0;
     ordered.push(remaining.splice(idx, 1)[0]);
   }
@@ -127,14 +138,12 @@ const spreadByCategory = (questions: PoolQuestion[]): PoolQuestion[] => {
  *
  * - Uses tournament.numberOfPackets, creating packets 1..N if they don't exist.
  * - Replaces every existing packet assignment in the tournament.
- * - Only uses written/edited/proofread questions (claims have no content yet).
- *   When a category has more questions than slots, more-finished questions are
- *   picked first (proofread > edited > written); the choice is random within a tier.
- * - When a category runs short, the gaps go to the packets that are emptiest so
- *   far (random tiebreak), so shortages are spread out rather than piling up in
- *   the last packets. Gaps are reported in `shortfalls`.
- * - Within each packet, tossups and bonuses are numbered separately from 1, in a
- *   random order that avoids back-to-back questions from the same category.
+ * - First gives every slot a category: tossups and bonuses are numbered separately
+ *   from 1, in a random order that avoids back-to-back slots of the same category.
+ * - Then puts each category's questions into random slots of that category, across
+ *   the whole set at once. Claims, written, edited and proofread are treated alike,
+ *   except that claims are the first left out when there are more than fit.
+ * - A slot without a question stays empty. Shortages are reported in `shortfalls`.
  */
 export const packetizeTournament = async (tournamentId: number) => {
   const shortfalls: Shortfall[] = [];
@@ -163,17 +172,9 @@ export const packetizeTournament = async (tournamentId: number) => {
     await tx.packetQuestion.deleteMany({ where: { packet: { tournamentId } } });
 
     const pool = await tx.question.findMany({
-      where: { tournamentId, status: { in: ['written', 'edited', 'proofread'] } },
+      where: { tournamentId },
       select: { id: true, categoryId: true, questionType: true, status: true },
     });
-
-    const assigned = new Map<number, Record<QuestionType, PoolQuestion[]>>(
-      packets.map((p) => [p.id, { tossup: [], bonus: [] }])
-    );
-    const packetSize = (packetId: number) => {
-      const a = assigned.get(packetId)!;
-      return a.tossup.length + a.bonus.length;
-    };
 
     // A category can have more than one TournamentCategory row (e.g. listed both as a
     // group and as a leaf); merge them so its questions are only dealt once.
@@ -186,49 +187,48 @@ export const packetizeTournament = async (tournamentId: number) => {
       constraints.set(tc.categoryId, c);
     }
 
+    const slots: Slot[] = packets.flatMap((packet) =>
+      (['tossup', 'bonus'] as const).flatMap((questionType) =>
+        spreadByCategory(
+          [...constraints.values()].flatMap((c) => Array<number>(c[questionType]).fill(c.categoryId))
+        ).map((categoryId, i) => ({
+          packetId: packet.id,
+          questionType,
+          questionNumber: i + 1,
+          categoryId,
+          questionId: null,
+        }))
+      )
+    );
+
     for (const constraint of constraints.values()) {
       for (const questionType of ['tossup', 'bonus'] as const) {
-        const perPacket = constraint[questionType];
-        if (perPacket <= 0) continue;
+        const open = shuffle(
+          slots.filter((s) => s.categoryId === constraint.categoryId && s.questionType === questionType)
+        );
+        if (!open.length) continue;
 
-        const candidates = shuffle(
+        const matching = shuffle(
           pool.filter((q) => q.categoryId === constraint.categoryId && q.questionType === questionType)
-        ).sort((a, b) => STATUS_RANK[a.status] - STATUS_RANK[b.status]);
+        );
+        // Stable sort: still random within each of the two groups.
+        matching.sort((a, b) => Number(a.status === 'claimed') - Number(b.status === 'claimed'));
+        const used = matching.slice(0, open.length);
+        used.forEach((q, i) => { open[i].questionId = q.id; });
 
-        // Deal one question per packet per round, emptiest packets first.
-        let next = 0;
-        for (let round = 0; round < perPacket && next < candidates.length; round++) {
-          const order = shuffle(packets).sort((a, b) => packetSize(a.id) - packetSize(b.id));
-          for (const packet of order) {
-            if (next >= candidates.length) break;
-            assigned.get(packet.id)![questionType].push(candidates[next++]);
-          }
-        }
-
-        const needed = perPacket * packets.length;
-        if (next < needed) {
+        if (used.length < open.length) {
           shortfalls.push({
             categoryId: constraint.categoryId,
             categoryName: constraint.name,
             questionType,
-            needed,
-            assigned: next,
+            needed: open.length,
+            assigned: used.length,
           });
         }
       }
     }
 
-    const rows = packets.flatMap((packet) =>
-      (['tossup', 'bonus'] as const).flatMap((questionType) =>
-        spreadByCategory(assigned.get(packet.id)![questionType]).map((q, i) => ({
-          packetId: packet.id,
-          questionId: q.id,
-          questionType,
-          questionNumber: i + 1,
-        }))
-      )
-    );
-    if (rows.length) await tx.packetQuestion.createMany({ data: rows });
+    if (slots.length) await tx.packetQuestion.createMany({ data: slots });
   }, { timeout: 30_000 });
 
   const packets = await getAll(tournamentId);

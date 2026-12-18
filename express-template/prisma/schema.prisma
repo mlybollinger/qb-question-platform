@@ -46,6 +46,7 @@ model Category {
   children  Category[] @relation("ParentCategory")
   parent Category? @relation("ParentCategory", fields: [parentId], references: [id])
   tournamentCategories TournamentCategory[]
+  packetQuestions PacketQuestion[]
 
   // Names only need to be unique among siblings, so a group can have a
   // same-named child (e.g. "Social Science" > "Social Science").
@@ -154,6 +155,8 @@ model PacketQuestion {
   packetId     Int          @map("packet_id")
   questionNumber Int        @map("question_number")
   questionType QuestionType @map("question_type")
+  categoryId   Int?         @map("category_id")
+  category     Category?    @relation(fields: [categoryId], references: [id])
   question     Question?     @relation(fields: [questionId], references: [id])
   packet       Packet       @relation(fields: [packetId], references: [id])
 

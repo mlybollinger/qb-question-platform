@@ -178,7 +178,7 @@ export const update = async (
       rest.status = 'written';
     }
 
-    return tx.question.update({
+    const question = await tx.question.update({
       where: { id },
       data: {
         ...rest,
@@ -206,6 +206,19 @@ export const update = async (
       },
       include: questionInclude,
     });
+
+    // A packet slot holds only its own category, from its own set. A question that no
+    // longer matches leaves the slot empty.
+    const misplaced = {
+      questionId: id,
+      OR: [
+        { categoryId: { not: question.categoryId } },
+        { packet: { tournamentId: { not: question.tournamentId } } },
+      ],
+    };
+    const slot = await tx.packetQuestion.findFirst({ where: misplaced, select: { packet: true } });
+    if (slot) await tx.packetQuestion.updateMany({ where: misplaced, data: { questionId: null } });
+    return { ...question, removedFromPacket: slot?.packet.packetNumber };
   });
 };
 

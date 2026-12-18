@@ -98,6 +98,9 @@ export default function QuestionEditor() {
       setSelectedCategory(result.category);
       setTheirs(null);
       toast.success('Question saved.');
+      if (result.removedFromPacket) {
+        toast.info(`Removed from packet ${result.removedFromPacket}, because its slot is for another category or set.`);
+      }
     } catch (err) {
       if (err.status === 409) {
         try {

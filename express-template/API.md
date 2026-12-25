@@ -324,6 +324,16 @@ Moves a question that is already in a packet to another slot. If the slot is tak
 ```
 **Response** `200` — all packets of the tournament (same shape as `GET /packets`). `400` if the question isn't in a packet, the packet belongs to another tournament, or a field is missing.
 
+### `POST /packets/claim`
+
+Claims a tossup straight into an empty tossup slot. Any member of the set can use it. The claim takes the slot's category.
+
+**Body**
+```json
+{ "packetId": 3, "questionNumber": 7, "answer": "string" }
+```
+**Response** `201` — the filled slot (same shape as an entry of `packetQuestions`). `400` if the answer is blank, `404` if there is no such slot, `409` if the slot is already taken (nothing is claimed).
+
 ### `PUT /packets/:id`
 **Body**
 ```json

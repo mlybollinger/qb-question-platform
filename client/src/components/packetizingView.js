@@ -5,7 +5,7 @@ import { toast } from "react-toastify";
 import { ChevronLeft, ChevronRight, Download, Pin, Shuffle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { exportPackets, getPackets, getTournament, moveQuestion, packetizeTournament } from "../lib/api";
+import { claimPacketSlot, exportPackets, getPackets, getTournament, moveQuestion, packetizeTournament } from "../lib/api";
 import { useIsEditor } from "../context/tournamentContext";
 
 const TYPES = [
@@ -30,15 +30,13 @@ const STICKY_LEFT = "sticky left-0 z-10";
 // The grid is a carousel of packet columns: as many as fit at COLUMN_MIN or wider, beside
 // the ROW_HEADER column of slot labels. Frozen packets take columns on the left and stay
 // put; the rest slide under them (a transform, never a sideways scroll, so there is no
-// horizontal scrollbar) and come to rest on a column edge.
+// horizontal scrollbar). A swipe rests wherever it ends; the arrows go to a column edge.
 const COLUMN_MIN = 192;
 const ROW_HEADER = 64;
 // While a question is dragged onto an arrow, the carousel steps one column this often.
 const DRAG_STEP_MS = 350;
-// A trackpad swipe settles this long after its last wheel event (momentum included).
-const SWIPE_SETTLE_MS = 140;
-// How far past a column edge a swipe must carry to settle on the next column.
-const SWIPE_COMMIT = 0.15;
+// A trackpad swipe is over this long after its last wheel event (momentum included).
+const SWIPE_END_MS = 140;
 const SLIDE = "transform 240ms cubic-bezier(0.22, 1, 0.36, 1)";
 // Arrow-key steps are quicker, so holding a key down glides along.
 const KEY_SLIDE = "transform 110ms cubic-bezier(0.22, 1, 0.36, 1)";
@@ -123,7 +121,7 @@ export default function Packetizing() {
   const gridRef = useRef(null);
   const [gridWidth, setGridWidth] = useState(0);
   const tableRef = useRef(null);
-  const [index, setIndex] = useState(0); // first sliding column in view
+  const [index, setIndex] = useState(0); // where the sliding columns start, in columns; a swipe can leave a fraction
   const [frozenIds, setFrozenIds] = useState([]);
   const dragStepper = useRef(null);
   // A drag starts only after the pointer moves, so a plain click still opens the editor.
@@ -164,6 +162,9 @@ export default function Packetizing() {
   // Columns that fit, all one width, filling the grid.
   const fit = gridWidth ? Math.max(1, Math.floor((gridWidth - ROW_HEADER) / COLUMN_MIN)) : 1;
   const columnWidth = gridWidth ? Math.max(COLUMN_MIN, Math.floor((gridWidth - ROW_HEADER) / fit)) : COLUMN_MIN;
+  // The label column takes the pixels left over from rounding, so the last packet ends at the
+  // grid's edge; one more tucks that packet's right border under the frame's own.
+  const rowHeader = Math.max(ROW_HEADER, gridWidth - fit * columnWidth + 1);
 
   // Frozen packets sit on the left in packet order; the rest slide in the columns left over.
   const frozenPackets = visiblePackets.filter((p) => frozenIds.includes(p.id));
@@ -171,14 +172,19 @@ export default function Packetizing() {
   const inView = Math.max(1, fit - frozenPackets.length); // sliding columns on screen
   const maxIndex = Math.max(0, slidingPackets.length - inView);
   const first = Math.min(index, maxIndex);
-  const shownSliding = slidingPackets.slice(first, first + inView);
+  const shownSliding = slidingPackets.slice(Math.floor(first), Math.ceil(first + inView));
   const columns = [...frozenPackets, ...slidingPackets];
   const canFreezeMore = frozenPackets.length < fit - 1; // always leave a column to slide
   const lastFrozenId = frozenPackets.at(-1)?.id;
   const slideIndex = (packetId) => slidingPackets.findIndex((p) => p.id === packetId);
 
   const step = useCallback(
-    (direction) => setIndex((i) => Math.max(0, Math.min(Math.min(i, maxIndex) + direction, maxIndex))),
+    (direction) => setIndex((i) => {
+      const at = Math.min(i, maxIndex);
+      // From between two columns, a step goes to the nearest edge that way.
+      const next = direction > 0 ? Math.floor(at) + 1 : Math.ceil(at) - 1;
+      return Math.max(0, Math.min(next, maxIndex));
+    }),
     [maxIndex]
   );
   const toggleFrozen = (id) => setFrozenIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
@@ -202,41 +208,31 @@ export default function Packetizing() {
     keyStep.current = false;
   }, [first, columnWidth, placeCarousel]);
 
-  // Trackpad: a horizontal swipe moves the columns with the fingers, then settles on a
-  // column edge once the swipe (and its momentum) ends. Shift + wheel does the same.
+  // Trackpad: a horizontal swipe moves the columns with the fingers, and they stay where
+  // the swipe (and its momentum) ends. Shift + wheel does the same.
   // Vertical scrolling is left alone.
   const carousel = useRef({ columnWidth, maxIndex });
   carousel.current = { columnWidth, maxIndex };
   useEffect(() => {
     const el = gridRef.current;
     if (!hasGrid || !el) return undefined;
-    let settle = null;
-    let swipeStart = 0;
+    let swipeEnd = null;
     const onWheel = (e) => {
       const dx = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.shiftKey ? e.deltaY : 0;
       if (!dx) return;
       e.preventDefault(); // also keeps the swipe from turning into browser back/forward
       const { columnWidth: width, maxIndex: last } = carousel.current;
-      if (settle === null) swipeStart = offset.current;
       placeCarousel(Math.max(0, Math.min(offset.current + dx, last * width)), null);
-      clearTimeout(settle);
-      settle = setTimeout(() => {
-        settle = null;
-        const at = offset.current / width;
-        const base = Math.floor(at);
-        const moved = offset.current - swipeStart;
-        const next = moved > 0 ? base + (at - base > SWIPE_COMMIT ? 1 : 0)
-          : moved < 0 ? base + (at - base > 1 - SWIPE_COMMIT ? 1 : 0)
-          : Math.round(at);
-        const settled = Math.max(0, Math.min(next, last));
-        setIndex(settled);
-        placeCarousel(settled * width, SLIDE);
-      }, SWIPE_SETTLE_MS);
+      clearTimeout(swipeEnd);
+      swipeEnd = setTimeout(() => {
+        // Rounded so that a swipe ending on an edge counts as being on it.
+        setIndex(Math.round((offset.current / width) * 1000) / 1000);
+      }, SWIPE_END_MS);
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => {
       el.removeEventListener("wheel", onWheel);
-      clearTimeout(settle);
+      clearTimeout(swipeEnd);
     };
   }, [hasGrid, placeCarousel]);
 
@@ -250,12 +246,14 @@ export default function Packetizing() {
     moves[e.key]();
   };
 
-  // Tabbing to a question in a column out of view brings that column in.
+  // Tabbing to a cell in a column that is out of view, or partly so, brings the whole
+  // column in. So does opening a claim box; a plain click on a cell moves nothing.
   const handleGridFocus = (e) => {
+    if (!e.target.matches(":focus-visible")) return;
     const col = Number(e.target.closest("[data-slide]")?.dataset.slide);
     if (Number.isNaN(col)) return;
     if (col < first) setIndex(col);
-    else if (col >= first + inView) setIndex(col - inView + 1);
+    else if (col > first + inView - 1) setIndex(col - inView + 1);
   };
 
   const stopDragStepping = () => {
@@ -354,6 +352,25 @@ export default function Packetizing() {
     }
   };
 
+  // Claims a tossup into an empty slot. Returns whether the claim box can close.
+  const claimSlot = async (packetId, questionNumber, answer) => {
+    try {
+      const slot = await claimPacketSlot({ packetId, questionNumber, answer });
+      setPackets((current) => current.map((packet) => (packet.id !== packetId ? packet : {
+        ...packet,
+        packetQuestions: packet.packetQuestions.map((pq) => (pq.id === slot.id ? slot : pq)),
+      })));
+      // The claim box is gone; keep the arrow keys working on the grid.
+      gridRef.current?.focus({ preventScroll: true });
+      return true;
+    } catch (err) {
+      toast.error(`Couldn't claim "${answer}": ${err.message}`);
+      // Someone else has the slot: show who.
+      if (err.status === 409) load();
+      return false;
+    }
+  };
+
   if (isLoading) return <div>Loading...</div>;
 
   return (
@@ -431,10 +448,10 @@ export default function Packetizing() {
           <table
             ref={tableRef}
             className="table-fixed border-separate border-spacing-0 border-0 text-sm"
-            style={{ width: ROW_HEADER + columns.length * columnWidth }}
+            style={{ width: rowHeader + columns.length * columnWidth }}
           >
             <colgroup>
-              <col style={{ width: ROW_HEADER }} />
+              <col style={{ width: rowHeader }} />
               {columns.map((packet) => <col key={packet.id} style={{ width: columnWidth }} />)}
             </colgroup>
             <thead>
@@ -498,10 +515,13 @@ export default function Packetizing() {
                             type={key}
                             packetId={packet.id}
                             number={number}
-                            // Out of view (under the frozen columns or past the edge): no drops.
-                            offscreen={!frozen && (slide < first || slide >= first + inView)}
+                            // More than half out of view (under the frozen columns or past the edge): no drops.
+                            offscreen={!frozen && (slide < first - 0.5 || slide > first + inView - 0.5)}
                             category={grid[key][packet.id]?.[number]?.category?.name}
                             accepts={activeDrag?.type === key && canMoveTo(activeDrag, grid[key][packet.id]?.[number])}
+                            onClaim={key === "tossup" && grid[key][packet.id]?.[number]?.categoryId != null
+                              ? (answer) => claimSlot(packet.id, number, answer)
+                              : undefined}
                           >
                             {grid[key][packet.id]?.[number]?.question && (
                               <QuestionCell
@@ -583,8 +603,8 @@ function FreezeToggle({ number, frozen, disabled, onToggle }) {
 }
 
 // A drop target for one slot. While dragging, the slots that can take the question are
-// highlighted.
-function Slot({ type, packetId, number, category, accepts, offscreen, children }) {
+// highlighted. An empty slot with `onClaim` can be typed in.
+function Slot({ type, packetId, number, category, accepts, offscreen, onClaim, children }) {
   const { setNodeRef, isOver } = useDroppable({ id: `${type}:${packetId}:${number}`, data: { type, packetId, number }, disabled: offscreen });
   return (
     <div
@@ -595,13 +615,79 @@ function Slot({ type, packetId, number, category, accepts, offscreen, children }
         accepts && isOver && "after:ring-2 after:ring-inset after:ring-primary"
       )}
     >
-      {children ?? (
+      {children || (onClaim ? <ClaimCell category={category} onClaim={onClaim} /> : (
         <div className="flex flex-col justify-between w-full h-full px-3 py-2 box-border text-ink-faint">
           <span>&mdash;</span>
           <span className="truncate font-mono text-[11px]">{category}</span>
         </div>
-      )}
+      ))}
     </div>
+  );
+}
+
+// An empty tossup slot. Click it (or press Enter on it) and type an answer: Enter claims
+// the tossup, Escape cancels. Clicking away keeps an answer already typed.
+function ClaimCell({ category, onClaim }) {
+  const [open, setOpen] = useState(false);
+  const [answer, setAnswer] = useState("");
+  const [saving, setSaving] = useState(false);
+  const inputRef = useRef(null);
+  const buttonRef = useRef(null);
+
+  const close = () => { setOpen(false); setAnswer(""); };
+
+  const submit = async (e) => {
+    e.preventDefault();
+    const trimmed = answer.trim();
+    if (!trimmed || saving) return;
+    setSaving(true);
+    const claimed = await onClaim(trimmed);
+    setSaving(false);
+    if (!claimed) inputRef.current?.focus();
+  };
+
+  const handleKeyDown = (e) => {
+    if (e.key !== "Escape" || saving) return;
+    close();
+    // Back to the cell once it has replaced the box.
+    requestAnimationFrame(() => buttonRef.current?.focus());
+  };
+
+  if (!open) {
+    return (
+      <button
+        ref={buttonRef}
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label={`Claim this ${category ?? ""} tossup`}
+        className="flex flex-col items-start justify-between w-full h-full m-0 px-3 py-2 box-border border-0 rounded-none bg-transparent text-left text-ink-faint cursor-pointer"
+      >
+        <span>&mdash;</span>
+        <span className="w-full truncate font-mono text-[11px]">{category}</span>
+      </button>
+    );
+  }
+
+  return (
+    <form
+      onSubmit={submit}
+      data-slot="claim-form"
+      className="flex flex-col justify-between w-full h-full m-0 px-3 py-2 box-border bg-white ring-2 ring-inset ring-primary"
+    >
+      <input
+        ref={inputRef}
+        autoFocus
+        value={answer}
+        onChange={(e) => setAnswer(e.target.value)}
+        onKeyDown={handleKeyDown}
+        onBlur={() => { if (!answer.trim()) close(); }}
+        readOnly={saving}
+        placeholder="Answer"
+        aria-label={`Answer for the ${category ?? ""} tossup you are claiming`}
+        className="w-full min-w-0 p-0 border-0 bg-transparent font-medium text-ink outline-none"
+      />
+      <span className="truncate font-mono text-[11px] text-ink-subtle-dark">{saving ? "Claiming..." : category}</span>
+    </form>
   );
 }
 
@@ -653,7 +739,7 @@ function Legend() {
         <span className="flex items-center gap-1.5"><span className="inline-block size-3 rounded-sm bg-status-green" /> edited / proofread</span>
         <span className="flex items-center gap-1.5"><span className="inline-block w-3 text-center text-ink-faint">&mdash;</span> empty slot</span>
       </div>
-      <span>Drag a question to move it; drop on another to swap.</span>
+      <span>Click an empty tossup slot and type an answer to claim it. Drag a question to move it; drop on another to swap.</span>
     </div>
   );
 }

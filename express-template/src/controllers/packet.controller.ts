@@ -10,6 +10,12 @@ const createPacketSchema = z.object({
 });
 const updatePacketSchema = createPacketSchema.pick({ packetNumber: true }).partial();
 
+const claimSchema = z.object({
+  packetId: z.number().int(),
+  questionNumber: z.number().int().min(1),
+  answer: z.string().trim().min(1, 'An answer is required'),
+});
+
 export const getAll = async (req: AuthRequest, res: Response) => {
   const packets = await packetService.getAll({ in: req.tournamentScope ?? [] });
   res.json(packets);
@@ -55,4 +61,14 @@ export const move = async (req: Request, res: Response) => {
   } catch (err: any) {
     res.status(400).json({ error: err.message });
   }
+};
+
+export const claim = async (req: AuthRequest, res: Response) => {
+  const parsed = claimSchema.safeParse(req.body ?? {});
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    return res.status(400).json({ error: `${issue.path.join('.') || 'body'}: ${issue.message}` });
+  }
+  const data = parsed.data as { packetId: number; questionNumber: number; answer: string };
+  res.status(201).json(await packetService.claimTossupSlot({ ...data, authorId: Number(req.userId) }));
 };

@@ -296,6 +296,7 @@ html[data-theme="materia"] [data-slot="combobox-chips"]:focus-within {
   outline: 1px solid var(--mako-ink-label);
   outline-offset: 1px;
 }
+html[data-theme="materia"] [data-slot="claim-form"] input:not([type="checkbox"]):not([type="radio"]),
 html[data-theme="materia"] [data-slot="input-group"] input:not([type="checkbox"]):not([type="radio"]),
 html[data-theme="materia"] form[role="search"] input:not([type="checkbox"]):not([type="radio"]),
 html[data-theme="materia"] [data-slot="combobox-chips"] input:not([type="checkbox"]):not([type="radio"]) {

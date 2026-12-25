@@ -64,6 +64,8 @@ export const searchQuestions = (tournamentId, params) => api.get(`/tournaments/$
 // Packets
 export const getPackets = (tournamentId) => api.get('/packets', { params: { tournamentId } });
 export const packetizeTournament = (id) => api.post(`/tournaments/${id}/packetize`);
+/** Claims a tossup into an empty slot: { packetId, questionNumber, answer }. Returns the filled slot. */
+export const claimPacketSlot = (data) => api.post('/packets/claim', data);
 export const moveQuestion = (data) => api.post('/packets/move', data);
 /** The set's packets as a zip of .docx files (a Blob). */
 export const exportPackets = (id) =>

@@ -657,11 +657,9 @@ function ClaimCell({ category, onClaim }) {
         type="button"
         onClick={() => setOpen(true)}
         aria-label={`Claim this ${category ?? ""} tossup`}
-        title="Click and type an answer to claim this tossup"
-        className="group flex flex-col items-start justify-between w-full h-full m-0 px-3 py-2 box-border border-0 rounded-none bg-transparent text-left text-ink-faint cursor-text hover:bg-primary-light/60"
+        className="flex flex-col items-start justify-between w-full h-full m-0 px-3 py-2 box-border border-0 rounded-none bg-transparent text-left text-ink-faint cursor-pointer"
       >
-        <span className="group-hover:hidden group-focus-visible:hidden">&mdash;</span>
-        <span className="hidden text-ink-subtle group-hover:inline group-focus-visible:inline">Claim tossup</span>
+        <span>&mdash;</span>
         <span className="w-full truncate font-mono text-[11px]">{category}</span>
       </button>
     );

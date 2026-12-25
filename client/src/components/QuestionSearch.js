@@ -3,6 +3,7 @@ import { ChevronDown, Copy, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "react-toastify";
+import { AuthorTag } from "@/components/AuthorTag";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
@@ -221,7 +222,7 @@ function Answer({ text }) {
 }
 
 function ResultCard({ question, tournamentId, onStatus }) {
-  const { id, tossup, bonus, category, status } = question;
+  const { id, tossup, bonus, author, category, status } = question;
   const isEditor = useIsEditor();
   const text = questionToText(question);
 
@@ -238,7 +239,7 @@ function ResultCard({ question, tournamentId, onStatus }) {
     <article className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-4 text-sm text-ink-subtle-dark">
         <span>
-          {category.name}
+          {category.name} <AuthorTag author={author} />
           {question._count?.comments > 0 && ` • ${question._count.comments} ${question._count.comments === 1 ? "comment" : "comments"}`}
         </span>
         <span className="tabular-nums">Characters: {countCharacters(text)}</span>

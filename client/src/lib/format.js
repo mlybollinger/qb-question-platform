@@ -4,6 +4,12 @@ export const formatDueDate = (dueDate) =>
     ? new Date(dueDate).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })
     : null;
 
+/** "MB" for Mary Brown. Falls back to the username's first letter if there is no name. */
+export const authorInitials = (author) => {
+  const letters = [author?.firstName, author?.lastName].map((name) => name?.trim()[0] ?? '').join('');
+  return (letters || author?.username?.[0] || '').toUpperCase();
+};
+
 /** A question as the editor's single block of text, or '' if it has no text yet. */
 export const questionToText = ({ tossup, bonus }) => {
   if (tossup) return tossup.questionText + '\nANSWER: ' + tossup.answer;

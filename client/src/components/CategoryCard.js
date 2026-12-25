@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input"
 import { toast } from "react-toastify";
 import { claimQuestion } from "../lib/api";
 import { cn } from "@/lib/utils";
+import { AuthorTag } from "@/components/AuthorTag";
 import { Card } from "@/components/ui/card"
 
 export const CategoryCard = ({ name, categoryId, questions, tossupsNeeded, bonusesNeeded, expanded, onToggle, onClaimed, className }) => {
@@ -81,6 +82,7 @@ function getAnswer(question) {
   const chips = (list) => list.map((question) => (
     <Button key={question.id} variant={chipVariant(question)} className={cn("answer cursor-pointer", chipClass(question))} onClick={() => navigate(`/tournament/${tournamentId}/editor/${question.id}`)}>
       {getAnswer(question)}
+      <AuthorTag author={question.author} />
       <CommentCount count={question._count?.comments} />
     </Button>
   ));
@@ -143,13 +145,13 @@ const stageOf = (question) => {
   return question.status === "written" ? "written" : "edited";
 };
 
-// "Tossups ▓▓▓░░░ 3/14": counts every question in the slot, claims included.
+// "Tossups ▓▓▓░░░ 3/14": the number counts written questions only. Claims still show in the bar.
 function TypeProgress({ label, questions, needed }) {
   const counts = { edited: 0, written: 0, claimed: 0 };
   questions.forEach((q) => { counts[stageOf(q)] += 1; });
-  const total = questions.length;
-  const scale = Math.max(needed, total, 1);
-  const summary = `${label}: ${total} of ${needed || "?"}` + SEGMENTS.map((s) => `, ${counts[s.key]} ${s.label.toLowerCase()}`).join("");
+  const done = counts.edited + counts.written;
+  const scale = Math.max(needed, questions.length, 1);
+  const summary = `${label}: ${done} of ${needed || "?"}` + SEGMENTS.map((s) => `, ${counts[s.key]} ${s.label.toLowerCase()}`).join("");
   return (
     <span className="flex min-w-0 flex-1 items-center gap-2" role="img" aria-label={summary}>
       <span className="text-sm text-ink-subtle-dark">{label}</span>
@@ -158,8 +160,8 @@ function TypeProgress({ label, questions, needed }) {
           <span key={s.key} className={cn("h-full", s.className)} style={{ width: `${(counts[s.key] / scale) * 100}%` }} />
         ))}
       </span>
-      <span className={cn("min-w-14 shrink-0 text-right font-mono text-sm tabular-nums", needed > 0 && total >= needed ? "text-ink-subtle-dark" : "text-ink")}>
-        {total}/{needed || "–"}
+      <span className={cn("min-w-14 shrink-0 text-right font-mono text-sm tabular-nums", needed > 0 && done >= needed ? "text-ink-subtle-dark" : "text-ink")}>
+        {done}/{needed || "–"}
       </span>
     </span>
   );

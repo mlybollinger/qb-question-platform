@@ -63,7 +63,7 @@ export const search = async (params: SearchParams) => {
     include: {
       tossup: true,
       bonus: { include: { parts: { orderBy: { partNumber: 'asc' } } } },
-      author: { select: { id: true, username: true } },
+      author: { select: { id: true, firstName: true, lastName: true, username: true } },
       category: true,
       _count: { select: { comments: true } },
     },

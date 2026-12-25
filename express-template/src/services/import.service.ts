@@ -32,7 +32,8 @@ const check = ({ questionType, text, errors }: ParsedQuestion) => {
 
 /** Reads text into questions without saving anything. */
 export const preview = async (tournamentId: number, text: string) => {
-  const categories = await setCategories(tournamentId);
+  // Main categories are only headings when picking a category, so a tag can't choose one.
+  const categories = (await setCategories(tournamentId)).filter((c) => c.parentId !== null);
   const { questions, ignored } = parseQuestions(text);
   return {
     ignored,

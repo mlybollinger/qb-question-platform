@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuestion } from '../context/questionContext';
 import { Button } from '@/components/ui/button';
 import { ComboBox } from './select/Combobox';
 import { SelectComponent } from './select/Select';
+import { groupCategories } from '../lib/categories';
 
 const STATUSES = ['written', 'edited', 'proofread'];
 
@@ -21,6 +22,7 @@ export function EditorFooter() {
   } = useQuestion();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const categoryGroups = useMemo(() => groupCategories(categories), [categories]);
   const needsCategory = Boolean(value.trim()) && !selectedCategory;
   const canSubmit = Boolean(value.trim()) && Boolean(selectedCategory);
   const idleLabel = hasExistingQuestion ? 'Save' : 'Submit';
@@ -43,7 +45,7 @@ export function EditorFooter() {
           <label className="flex items-center gap-2">
             <span>Category</span>
             <ComboBox
-              options={categories}
+              groups={categoryGroups}
               selected={selectedCategory}
               setSelected={setSelectedCategory}
               placeholder="Choose a category"

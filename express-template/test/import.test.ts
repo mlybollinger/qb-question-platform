@@ -69,6 +69,22 @@ test('splits a packet into questions, flagging the ones that fail the checks', a
   assert.equal(await prisma.question.count(), 0);
 });
 
+test('a tag naming a main category is left for the importer to choose, unless a subcategory shares the name', async () => {
+  const other = await prisma.category.create({ data: { name: 'Other' } });
+  const otherLeaf = await prisma.category.create({ data: { name: 'Other', parentId: other.id } });
+  const extra = [history.parentId, otherLeaf.id, other.id];
+  await prisma.tournamentCategory.createMany({
+    data: extra.map((categoryId, i) => ({ tournamentId: set.id, categoryId, displayOrder: i + 1 })),
+  });
+  const { body } = await preview('1. For 10 points, x.\nANSWER: <u>x</u>\n<Jane Doe, History>\n2. For 10 points, y.\nANSWER: <u>y</u>\n<Jane Doe, Other>');
+  assert.deepEqual(body.questions.map((q: any) => q.categoryId), [null, otherLeaf.id]);
+
+  const listed = await api('GET', `/tournaments/${set.id}/categories`, writer);
+  assert.deepEqual(listed.body.map((c: any) => [c.name, c.parent?.name]), [
+    ['European History', 'History'], ['History', undefined], ['Other', 'Other'], ['Other', undefined],
+  ]);
+});
+
 test('a preview text reads back the same way', () => {
   for (const q of parseQuestions(PACKET).questions) {
     assert.equal(parseQuestions(q.text).questions[0].text, q.text);

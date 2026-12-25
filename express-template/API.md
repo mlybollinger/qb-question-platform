@@ -239,7 +239,7 @@ Reads text into questions and saves nothing.
   "ignored": ["lines that were not part of any question"]
 }
 ```
-`categoryId` comes from an `<Author, Category>` tag that names one of the set's categories, else `null`.
+`categoryId` comes from an `<Author, Category>` tag that names one of the set's subcategories, else `null`.
 
 ### `POST /tournaments/:id/import`
 **Body** `{ "questions": [{ "text": "…", "categoryId": 9 }] }` (up to 500)

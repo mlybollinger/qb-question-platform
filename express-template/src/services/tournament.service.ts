@@ -139,7 +139,8 @@ export const getCategories = async (id: number) => {
   const tournamentCategories = await prisma.tournamentCategory.findMany({
     distinct: ['categoryId'],
     where: {tournamentId: id },
-    include: { category: true }
+    include: { category: { include: { parent: true } } },
+    orderBy: { displayOrder: 'asc' },
   });
 
   const categories = tournamentCategories.map((entry) => {

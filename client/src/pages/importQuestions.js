@@ -5,11 +5,20 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
 import { getTournamentCategories, importQuestions, previewImport } from '../lib/api';
+import { groupCategories } from '../lib/categories';
 import { docxToMarkup, htmlToMarkup } from '../lib/htmlToMarkup';
 import { renderMarkup } from '../lib/markup';
 import { useUnsavedWarning } from '../lib/unsaved';
 
 const SELECT = 'box-border h-8 rounded-lg border border-solid border-input bg-white px-2 text-sm';
+
+function CategoryOptions({ categories }) {
+  return groupCategories(categories).map((group) => (
+    <optgroup key={group.id} label={group.value}>
+      {group.items.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+    </optgroup>
+  ));
+}
 
 export default function ImportQuestions() {
   const { tournamentId } = useParams();
@@ -24,7 +33,7 @@ export default function ImportQuestions() {
 
   useEffect(() => {
     getTournamentCategories(tournamentId)
-      .then((list) => setCategories(list.filter(Boolean)))
+      .then(setCategories)
       .catch((err) => toast.error(`Failed to load categories: ${err.message}`));
   }, [tournamentId]);
 
@@ -174,7 +183,7 @@ export default function ImportQuestions() {
                   }}
                 >
                   <option value="" disabled>Category for the rest…</option>
-                  {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  <CategoryOptions categories={categories} />
                 </select>
               )}
               <Button className="cursor-pointer" onClick={runImport} disabled={!ready.length || busy !== null}>
@@ -195,7 +204,7 @@ export default function ImportQuestions() {
                     onChange={(e) => update(q.key, { categoryId: Number(e.target.value) })}
                   >
                     <option value="" disabled>Choose a category</option>
-                    {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                    <CategoryOptions categories={categories} />
                   </select>
                   {!q.errors.length && !q.editing && (
                     <Button variant="ghost" size="sm" onClick={() => update(q.key, { editing: true })}>Edit</Button>

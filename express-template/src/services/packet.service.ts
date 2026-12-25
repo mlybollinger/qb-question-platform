@@ -1,5 +1,6 @@
 import prisma from '../lib/prisma';
 import { QuestionType } from '@prisma/client';
+import { HttpError } from '../lib/httpError';
 
 const packetQuestionInclude = {
   include: {
@@ -94,6 +95,41 @@ export const moveQuestion = async (data: { questionId: number; packetId: number;
 
   return getAll(tournamentId);
 };
+
+/**
+ * Claims a tossup straight into an empty slot. The claim takes the slot's category and
+ * the packet's set. Returns the filled slot.
+ */
+export const claimTossupSlot = (data: { authorId: number; packetId: number; questionNumber: number; answer: string }) =>
+  prisma.$transaction(async (tx) => {
+    const { authorId, packetId, questionNumber, answer } = data;
+    const slot = await tx.packetQuestion.findFirst({
+      where: { packetId, questionType: 'tossup', questionNumber },
+      include: { packet: true },
+    });
+    if (!slot) throw new HttpError('There is no slot there. Re-packetize the set to create empty slots.', 404);
+    if (slot.questionId !== null) throw new HttpError('That slot was just taken', 409);
+    if (slot.categoryId === null) throw new HttpError('That slot has no category. Re-packetize the set to give it one.', 400);
+
+    const question = await tx.question.create({
+      data: {
+        authorId,
+        categoryId: slot.categoryId,
+        tournamentId: slot.packet.tournamentId,
+        questionType: 'tossup',
+        status: 'claimed',
+        claim: { create: { answer } },
+      },
+    });
+    // Fills the slot only if it is still empty; otherwise the throw undoes the claim too.
+    const { count } = await tx.packetQuestion.updateMany({
+      where: { id: slot.id, questionId: null, categoryId: slot.categoryId },
+      data: { questionId: question.id },
+    });
+    if (count === 0) throw new HttpError('That slot was just taken', 409);
+
+    return tx.packetQuestion.findUniqueOrThrow({ where: { id: slot.id }, include: packetQuestionInclude.include });
+  });
 
 type Shortfall = {
   categoryId: number;

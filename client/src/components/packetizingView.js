@@ -5,7 +5,7 @@ import { toast } from "react-toastify";
 import { ChevronLeft, ChevronRight, Download, Pin, Shuffle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { exportPackets, getPackets, getTournament, moveQuestion, packetizeTournament } from "../lib/api";
+import { claimPacketSlot, exportPackets, getPackets, getTournament, moveQuestion, packetizeTournament } from "../lib/api";
 import { useIsEditor } from "../context/tournamentContext";
 
 const TYPES = [
@@ -354,6 +354,25 @@ export default function Packetizing() {
     }
   };
 
+  // Claims a tossup into an empty slot. Returns whether the claim box can close.
+  const claimSlot = async (packetId, questionNumber, answer) => {
+    try {
+      const slot = await claimPacketSlot({ packetId, questionNumber, answer });
+      setPackets((current) => current.map((packet) => (packet.id !== packetId ? packet : {
+        ...packet,
+        packetQuestions: packet.packetQuestions.map((pq) => (pq.id === slot.id ? slot : pq)),
+      })));
+      // The claim box is gone; keep the arrow keys working on the grid.
+      gridRef.current?.focus({ preventScroll: true });
+      return true;
+    } catch (err) {
+      toast.error(`Couldn't claim "${answer}": ${err.message}`);
+      // Someone else has the slot: show who.
+      if (err.status === 409) load();
+      return false;
+    }
+  };
+
   if (isLoading) return <div>Loading...</div>;
 
   return (
@@ -502,6 +521,9 @@ export default function Packetizing() {
                             offscreen={!frozen && (slide < first || slide >= first + inView)}
                             category={grid[key][packet.id]?.[number]?.category?.name}
                             accepts={activeDrag?.type === key && canMoveTo(activeDrag, grid[key][packet.id]?.[number])}
+                            onClaim={key === "tossup" && grid[key][packet.id]?.[number]?.categoryId != null
+                              ? (answer) => claimSlot(packet.id, number, answer)
+                              : undefined}
                           >
                             {grid[key][packet.id]?.[number]?.question && (
                               <QuestionCell
@@ -583,8 +605,8 @@ function FreezeToggle({ number, frozen, disabled, onToggle }) {
 }
 
 // A drop target for one slot. While dragging, the slots that can take the question are
-// highlighted.
-function Slot({ type, packetId, number, category, accepts, offscreen, children }) {
+// highlighted. An empty slot with `onClaim` can be typed in.
+function Slot({ type, packetId, number, category, accepts, offscreen, onClaim, children }) {
   const { setNodeRef, isOver } = useDroppable({ id: `${type}:${packetId}:${number}`, data: { type, packetId, number }, disabled: offscreen });
   return (
     <div
@@ -595,13 +617,81 @@ function Slot({ type, packetId, number, category, accepts, offscreen, children }
         accepts && isOver && "after:ring-2 after:ring-inset after:ring-primary"
       )}
     >
-      {children ?? (
+      {children || (onClaim ? <ClaimCell category={category} onClaim={onClaim} /> : (
         <div className="flex flex-col justify-between w-full h-full px-3 py-2 box-border text-ink-faint">
           <span>&mdash;</span>
           <span className="truncate font-mono text-[11px]">{category}</span>
         </div>
-      )}
+      ))}
     </div>
+  );
+}
+
+// An empty tossup slot. Click it (or press Enter on it) and type an answer: Enter claims
+// the tossup, Escape cancels. Clicking away keeps an answer already typed.
+function ClaimCell({ category, onClaim }) {
+  const [open, setOpen] = useState(false);
+  const [answer, setAnswer] = useState("");
+  const [saving, setSaving] = useState(false);
+  const inputRef = useRef(null);
+  const buttonRef = useRef(null);
+
+  const close = () => { setOpen(false); setAnswer(""); };
+
+  const submit = async (e) => {
+    e.preventDefault();
+    const trimmed = answer.trim();
+    if (!trimmed || saving) return;
+    setSaving(true);
+    const claimed = await onClaim(trimmed);
+    setSaving(false);
+    if (!claimed) inputRef.current?.focus();
+  };
+
+  const handleKeyDown = (e) => {
+    if (e.key !== "Escape" || saving) return;
+    close();
+    // Back to the cell once it has replaced the box.
+    requestAnimationFrame(() => buttonRef.current?.focus());
+  };
+
+  if (!open) {
+    return (
+      <button
+        ref={buttonRef}
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label={`Claim this ${category ?? ""} tossup`}
+        title="Click and type an answer to claim this tossup"
+        className="group flex flex-col items-start justify-between w-full h-full m-0 px-3 py-2 box-border border-0 rounded-none bg-transparent text-left text-ink-faint cursor-text hover:bg-primary-light/60"
+      >
+        <span className="group-hover:hidden group-focus-visible:hidden">&mdash;</span>
+        <span className="hidden text-ink-subtle group-hover:inline group-focus-visible:inline">Claim tossup</span>
+        <span className="w-full truncate font-mono text-[11px]">{category}</span>
+      </button>
+    );
+  }
+
+  return (
+    <form
+      onSubmit={submit}
+      data-slot="claim-form"
+      className="flex flex-col justify-between w-full h-full m-0 px-3 py-2 box-border bg-white ring-2 ring-inset ring-primary"
+    >
+      <input
+        ref={inputRef}
+        autoFocus
+        value={answer}
+        onChange={(e) => setAnswer(e.target.value)}
+        onKeyDown={handleKeyDown}
+        onBlur={() => { if (!answer.trim()) close(); }}
+        readOnly={saving}
+        placeholder="Answer"
+        aria-label={`Answer for the ${category ?? ""} tossup you are claiming`}
+        className="w-full min-w-0 p-0 border-0 bg-transparent font-medium text-ink outline-none"
+      />
+      <span className="truncate font-mono text-[11px] text-ink-subtle-dark">{saving ? "Claiming..." : category}</span>
+    </form>
   );
 }
 
@@ -653,7 +743,7 @@ function Legend() {
         <span className="flex items-center gap-1.5"><span className="inline-block size-3 rounded-sm bg-status-green" /> edited / proofread</span>
         <span className="flex items-center gap-1.5"><span className="inline-block w-3 text-center text-ink-faint">&mdash;</span> empty slot</span>
       </div>
-      <span>Drag a question to move it; drop on another to swap.</span>
+      <span>Click an empty tossup slot and type an answer to claim it. Drag a question to move it; drop on another to swap.</span>
     </div>
   );
 }

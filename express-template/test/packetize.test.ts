@@ -100,3 +100,45 @@ test('changing a placed question\'s category empties its slot', async () => {
   const now = (await slotsOf()).find((s: any) => s.id === slot.id);
   assert.deepEqual([now.questionId, now.categoryId], [null, science.id]);
 });
+
+const claimSlot = (slot: any, user: any, answer = 'Boudica') =>
+  api('POST', '/packets/claim', user, { packetId: slot.packetId, questionNumber: slot.questionNumber, answer });
+const emptySlot = async () => {
+  await packetize();
+  return (await slotsOf()).find((s: any) => !s.questionId);
+};
+
+test('claiming an empty slot fills it with a claim of its category', async () => {
+  const writer = await makeUser('packetwriter');
+  await prisma.tournamentRoleAssignment.create({ data: { userId: writer.id, tournamentId: set.id, roleName: 'writer' } });
+  const slot = await emptySlot();
+
+  const res = await claimSlot(slot, writer, '  Boudica ');
+  assert.equal(res.status, 201);
+  assert.equal(res.body.id, slot.id);
+  const { question } = (await slotsOf()).find((s: any) => s.id === slot.id);
+  assert.deepEqual(
+    [question.claim.answer, question.status, question.questionType, question.categoryId, question.authorId, question.tournamentId],
+    ['Boudica', 'claimed', 'tossup', slot.categoryId, writer.id, set.id],
+  );
+});
+
+test('two people claiming one slot at once: one gets it, the other claims nothing', async () => {
+  const slot = await emptySlot();
+  const before = await prisma.question.count();
+  const results = await Promise.all([claimSlot(slot, editor, 'one'), claimSlot(slot, editor, 'two')]);
+  assert.deepEqual(results.map((r) => r.status).sort(), [201, 409]);
+  assert.equal(await prisma.question.count(), before + 1);
+});
+
+test('a taken, missing or blank claim is refused, and so is a non-member', async () => {
+  const slot = await emptySlot();
+  const taken = (await slotsOf()).find((s: any) => s.questionId);
+  const outsider = await makeUser('packetoutsider');
+  const before = await prisma.question.count();
+  assert.equal((await claimSlot(taken, editor)).status, 409);
+  assert.equal((await claimSlot({ ...slot, questionNumber: 99 }, editor)).status, 404);
+  assert.equal((await claimSlot(slot, editor, '   ')).status, 400);
+  assert.equal((await claimSlot(slot, outsider)).status, 403);
+  assert.equal(await prisma.question.count(), before);
+});

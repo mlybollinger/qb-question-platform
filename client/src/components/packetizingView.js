@@ -162,6 +162,9 @@ export default function Packetizing() {
   // Columns that fit, all one width, filling the grid.
   const fit = gridWidth ? Math.max(1, Math.floor((gridWidth - ROW_HEADER) / COLUMN_MIN)) : 1;
   const columnWidth = gridWidth ? Math.max(COLUMN_MIN, Math.floor((gridWidth - ROW_HEADER) / fit)) : COLUMN_MIN;
+  // The label column takes the pixels left over from rounding, so the last packet ends at the
+  // grid's edge; one more tucks that packet's right border under the frame's own.
+  const rowHeader = Math.max(ROW_HEADER, gridWidth - fit * columnWidth + 1);
 
   // Frozen packets sit on the left in packet order; the rest slide in the columns left over.
   const frozenPackets = visiblePackets.filter((p) => frozenIds.includes(p.id));
@@ -445,10 +448,10 @@ export default function Packetizing() {
           <table
             ref={tableRef}
             className="table-fixed border-separate border-spacing-0 border-0 text-sm"
-            style={{ width: ROW_HEADER + columns.length * columnWidth }}
+            style={{ width: rowHeader + columns.length * columnWidth }}
           >
             <colgroup>
-              <col style={{ width: ROW_HEADER }} />
+              <col style={{ width: rowHeader }} />
               {columns.map((packet) => <col key={packet.id} style={{ width: columnWidth }} />)}
             </colgroup>
             <thead>

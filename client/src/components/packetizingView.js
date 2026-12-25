@@ -30,15 +30,13 @@ const STICKY_LEFT = "sticky left-0 z-10";
 // The grid is a carousel of packet columns: as many as fit at COLUMN_MIN or wider, beside
 // the ROW_HEADER column of slot labels. Frozen packets take columns on the left and stay
 // put; the rest slide under them (a transform, never a sideways scroll, so there is no
-// horizontal scrollbar) and come to rest on a column edge.
+// horizontal scrollbar). A swipe rests wherever it ends; the arrows go to a column edge.
 const COLUMN_MIN = 192;
 const ROW_HEADER = 64;
 // While a question is dragged onto an arrow, the carousel steps one column this often.
 const DRAG_STEP_MS = 350;
-// A trackpad swipe settles this long after its last wheel event (momentum included).
-const SWIPE_SETTLE_MS = 140;
-// How far past a column edge a swipe must carry to settle on the next column.
-const SWIPE_COMMIT = 0.15;
+// A trackpad swipe is over this long after its last wheel event (momentum included).
+const SWIPE_END_MS = 140;
 const SLIDE = "transform 240ms cubic-bezier(0.22, 1, 0.36, 1)";
 // Arrow-key steps are quicker, so holding a key down glides along.
 const KEY_SLIDE = "transform 110ms cubic-bezier(0.22, 1, 0.36, 1)";
@@ -123,7 +121,7 @@ export default function Packetizing() {
   const gridRef = useRef(null);
   const [gridWidth, setGridWidth] = useState(0);
   const tableRef = useRef(null);
-  const [index, setIndex] = useState(0); // first sliding column in view
+  const [index, setIndex] = useState(0); // where the sliding columns start, in columns; a swipe can leave a fraction
   const [frozenIds, setFrozenIds] = useState([]);
   const dragStepper = useRef(null);
   // A drag starts only after the pointer moves, so a plain click still opens the editor.
@@ -171,14 +169,19 @@ export default function Packetizing() {
   const inView = Math.max(1, fit - frozenPackets.length); // sliding columns on screen
   const maxIndex = Math.max(0, slidingPackets.length - inView);
   const first = Math.min(index, maxIndex);
-  const shownSliding = slidingPackets.slice(first, first + inView);
+  const shownSliding = slidingPackets.slice(Math.floor(first), Math.ceil(first + inView));
   const columns = [...frozenPackets, ...slidingPackets];
   const canFreezeMore = frozenPackets.length < fit - 1; // always leave a column to slide
   const lastFrozenId = frozenPackets.at(-1)?.id;
   const slideIndex = (packetId) => slidingPackets.findIndex((p) => p.id === packetId);
 
   const step = useCallback(
-    (direction) => setIndex((i) => Math.max(0, Math.min(Math.min(i, maxIndex) + direction, maxIndex))),
+    (direction) => setIndex((i) => {
+      const at = Math.min(i, maxIndex);
+      // From between two columns, a step goes to the nearest edge that way.
+      const next = direction > 0 ? Math.floor(at) + 1 : Math.ceil(at) - 1;
+      return Math.max(0, Math.min(next, maxIndex));
+    }),
     [maxIndex]
   );
   const toggleFrozen = (id) => setFrozenIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
@@ -202,41 +205,31 @@ export default function Packetizing() {
     keyStep.current = false;
   }, [first, columnWidth, placeCarousel]);
 
-  // Trackpad: a horizontal swipe moves the columns with the fingers, then settles on a
-  // column edge once the swipe (and its momentum) ends. Shift + wheel does the same.
+  // Trackpad: a horizontal swipe moves the columns with the fingers, and they stay where
+  // the swipe (and its momentum) ends. Shift + wheel does the same.
   // Vertical scrolling is left alone.
   const carousel = useRef({ columnWidth, maxIndex });
   carousel.current = { columnWidth, maxIndex };
   useEffect(() => {
     const el = gridRef.current;
     if (!hasGrid || !el) return undefined;
-    let settle = null;
-    let swipeStart = 0;
+    let swipeEnd = null;
     const onWheel = (e) => {
       const dx = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.shiftKey ? e.deltaY : 0;
       if (!dx) return;
       e.preventDefault(); // also keeps the swipe from turning into browser back/forward
       const { columnWidth: width, maxIndex: last } = carousel.current;
-      if (settle === null) swipeStart = offset.current;
       placeCarousel(Math.max(0, Math.min(offset.current + dx, last * width)), null);
-      clearTimeout(settle);
-      settle = setTimeout(() => {
-        settle = null;
-        const at = offset.current / width;
-        const base = Math.floor(at);
-        const moved = offset.current - swipeStart;
-        const next = moved > 0 ? base + (at - base > SWIPE_COMMIT ? 1 : 0)
-          : moved < 0 ? base + (at - base > 1 - SWIPE_COMMIT ? 1 : 0)
-          : Math.round(at);
-        const settled = Math.max(0, Math.min(next, last));
-        setIndex(settled);
-        placeCarousel(settled * width, SLIDE);
-      }, SWIPE_SETTLE_MS);
+      clearTimeout(swipeEnd);
+      swipeEnd = setTimeout(() => {
+        // Rounded so that a swipe ending on an edge counts as being on it.
+        setIndex(Math.round((offset.current / width) * 1000) / 1000);
+      }, SWIPE_END_MS);
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => {
       el.removeEventListener("wheel", onWheel);
-      clearTimeout(settle);
+      clearTimeout(swipeEnd);
     };
   }, [hasGrid, placeCarousel]);
 
@@ -250,12 +243,14 @@ export default function Packetizing() {
     moves[e.key]();
   };
 
-  // Tabbing to a question in a column out of view brings that column in.
+  // Tabbing to a cell in a column that is out of view, or partly so, brings the whole
+  // column in. So does opening a claim box; a plain click on a cell moves nothing.
   const handleGridFocus = (e) => {
+    if (!e.target.matches(":focus-visible")) return;
     const col = Number(e.target.closest("[data-slide]")?.dataset.slide);
     if (Number.isNaN(col)) return;
     if (col < first) setIndex(col);
-    else if (col >= first + inView) setIndex(col - inView + 1);
+    else if (col > first + inView - 1) setIndex(col - inView + 1);
   };
 
   const stopDragStepping = () => {
@@ -517,8 +512,8 @@ export default function Packetizing() {
                             type={key}
                             packetId={packet.id}
                             number={number}
-                            // Out of view (under the frozen columns or past the edge): no drops.
-                            offscreen={!frozen && (slide < first || slide >= first + inView)}
+                            // More than half out of view (under the frozen columns or past the edge): no drops.
+                            offscreen={!frozen && (slide < first - 0.5 || slide > first + inView - 0.5)}
                             category={grid[key][packet.id]?.[number]?.category?.name}
                             accepts={activeDrag?.type === key && canMoveTo(activeDrag, grid[key][packet.id]?.[number])}
                             onClaim={key === "tossup" && grid[key][packet.id]?.[number]?.categoryId != null
